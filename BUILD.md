@@ -40,7 +40,7 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
 | 28 | Cookie-банер (лише `Analytics: ga4`) | ⬜ | НОВА 2026-11-16: бібліотека vanilla-cookieconsent (MIT, без залежностей, без акаунта) + Google Consent Mode v2 (за замовчуванням denied, GA не вантажиться до згоди); посилання «налаштування cookies» у футері; при Umami банер не потрібен |
 | 29 | Оновлення landing-starter (планове) | ⬜ | НОВА 2026-11-17: раз на 1–2 місяці або перед замовленням, якщо давно не оновлювали: `pnpm up` (Next разом з @opennextjs/cloudflare), підтягнути зміни kit'а (CLAUDE.md, .claude/, scripts/), повторити перевірку збірки №21 (свіжий клон → typecheck/lint/build → cf:build + розмір Worker'а → workerd) → коміт у шаблон. Оформити як скіл або чеклист. Альтернативу «генерувати starter щоразу заново» відхилено: свіжі версії ламають несподівано (cacheComponents, typegen), код щоразу інший (повернулись би баги honeypot / Slack), дорого; шаблон + pnpm-lock = однакові перевірені версії · 2026-11-17: перший крок — `node tools/sync-starter.mjs <клон>` (№30) |
 | 30 | Синхронізація kit → landing-starter (`tools/sync-starter.mjs`) | ✅ 2026-11-17 | Скрипт у корені kit'а, нікуди не копіюється; лише вбудовані модулі Node, Windows і Linux. `node <kit>/tools/sync-starter.mjs <клон starter'а>` — звіт (+ додано / ~ змінено / - видалено) і синхронізація; `--check` — лише звіт, код виходу 1, якщо є різниця. Правила: CLAUDE.md, .gitattributes; дзеркало project/dot-claude → .claude і project/scripts/*.mjs → scripts/ (зайві файли видаляються, порожні теки теж); .claude/settings.local.json не чіпається; різниця лише в CRLF/LF — не зміна; відмова, якщо ціль без package.json або всередині kit'а; для клієнтського проєкту (package name ≠ landing-starter) — позначка в заголовку. Перевірено на справжньому клоні: синхронний стан, змінений / доданий / видалений файл, CRLF, settings.local.json, scripts, захисти. Цикл на ПК: `git pull` → скрипт → `pnpm lint; pnpm typecheck` → commit → push. Скіл /kit-sync — за потреби пізніше · 2026-11-17: ІНСТРУКЦІЯ для людини — `tools/README.md` (англ., прості слова: що синхронізується, разове налаштування на ПК, цикл з поясненням команд, --check, свіжий kit у поточне замовлення, чат-сесія, типові помилки). README kit'а (№24) має посилатися на неї, не дублювати |
-| 31 | Kit на GitHub (`landing-claude-kit`) | ✅ 2026-11-17 | Олександр: git init → push; Claude: звірено 27 файлів з диском. Чат-сесії працюють з kit'ом через GitHub (рішення «KIT НА GITHUB»). Відкрито: видимість public → private (рішення Олександра) |
+| 31 | Kit на GitHub (`landing-claude-kit`) | ✅ 2026-11-17 | Олександр: git init → push; Claude: звірено 27 файлів з диском. Чат-сесії працюють з kit'ом через GitHub (рішення «KIT НА GITHUB»). Обидва репозиторії private з 17.11 |
 
 ## Прийняті рішення
 
@@ -95,9 +95,8 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
   D:\ClaudeSettings\landing-claude-kit-2; власні правки на диску — commit + push, щоб чат-сесії їх бачили. НЕ змішувати:
   запис через міст + push на GitHub = конфлікт версій. Синхронізація зі starter'ом теж без моста: клон kit'а + клон
   starter'а → `node landing-claude-kit/tools/sync-starter.mjs <клон starter'а>` → lint/typecheck → push starter.
-  ВИДИМІСТЬ: GitHub показує landing-claude-kit і landing-starter як PUBLIC (у записах вище starter помилково названо
-  приватним). Секретів немає; рекомендовано обидва зробити private (Settings → Danger Zone → Change visibility) —
-  рішення Олександра. Claude GitHub App і Cloudflare працюють і з приватними.
+  ВИДИМІСТЬ: обидва репозиторії зроблено PRIVATE 2026-11-17 (до того були public; секретів не було). Перевірено після
+  зміни: читання обох і push у kit працюють.
 - 2026-11-17 — ДЕПЛОЙ = окремий скіл `/deploy` (картка №22): конфіги (wrangler.jsonc, open-next.config.ts, пакети)
   лишаються в starter'і — Cloudflare збирає з репозиторію, вони потрібні до першого push і однакові для всіх;
   ПРОЦЕДУРУ веде скіл: ім'я Worker'а (name + self-reference; прибрано зі scaffold), акаунт клієнта, Git-підключення,
@@ -218,7 +217,7 @@ Basic $80 / Standard $130 / Premium $250, перемикачі за замовч
 - Аналіз v1 (інструменти, суперечності, Vercel/Figma-залежності, оцінка KIT-TODO) зроблено 2026-11-14 у чаті;
   ключові висновки вшиті в чергу та рішення вище.
 - STARTER І МІСТ (записано 2026-11-17, щоб нова сесія не шукала заново; з 17.11 kit теж на GitHub — див. рішення «KIT НА GITHUB»):
-  · landing-starter живе на GitHub — https://github.com/alexanderMartian/landing-starter (зараз public, рекомендовано private;
+  · landing-starter живе на GitHub — https://github.com/alexanderMartian/landing-starter (private з 17.11;
     Template repository). На диску D: його немає; збирався в чат-середовищі, яке зникає разом із чатом. Змінювати так:
     підключити репозиторій до сесії (add_repo, access push) → git clone → зміни → перевірка → новий коміт (з рядками
     авторства) → push. Для push на репозиторії має стояти Claude GitHub App (для landing-starter встановлено 17.11).
