@@ -95,9 +95,21 @@ update a running order only when you need the fix there. Finished orders: don't 
 
 ## In a Claude chat session (no local terminal)
 
-Claude does the same steps itself: attaches the starter repo to the session, clones it, copies the kit files
-from your disk through the bridge, runs the script, shows you the report, runs lint and typecheck, and pushes
-after your OK. Pushing needs the Claude GitHub App installed on `landing-starter` (done 2026-11-17).
+Claude does the same steps itself, with no access to your disk needed: it clones both repos from GitHub
+(`landing-claude-kit` and `landing-starter`), runs `node landing-claude-kit/tools/sync-starter.mjs landing-starter`,
+shows you the report, runs lint and typecheck, and pushes the starter after your OK. Pushing needs the Claude
+GitHub App installed on both repos.
+
+The kit itself is on GitHub too (`landing-claude-kit`). After a chat session changed the kit, run `git pull` in
+`D:\ClaudeSettings\landing-claude-kit-2` before you work on your computer. If you change the kit on your
+computer, commit and push, so chat sessions get your version.
+
+On your computer, start every sync with two pulls:
+
+```powershell
+cd D:\ClaudeSettings\landing-claude-kit-2; git pull
+cd D:\ClaudeSettings\landing-starter; git pull
+```
 
 ## When something goes wrong
 
