@@ -1,0 +1,120 @@
+# Keeps landing-starter's copy of the kit up to date (card 32).
+#
+# On every push to main that changes kit files, GitHub runs tools/sync-starter.mjs against landing-starter,
+# checks the result (pnpm lint + typecheck) and opens — or updates — ONE pull request in landing-starter
+# on the branch `kit-sync`. You review the list of changed files and press Merge when a group of cards is done.
+# Nothing reaches the template without that Merge.
+#
+# Needs the repository secret STARTER_TOKEN: a fine-grained token with access to landing-starter only —
+# Contents: read and write, Pull requests: read and write. It expires (max ~1 year): when runs start failing
+# with an auth error, create a new token and replace the secret.
+
+name: Sync kit into landing-starter
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "project/**"
+      - "tools/sync-starter.mjs"
+      - ".github/workflows/sync-starter.yml"
+  workflow_dispatch: # "Run workflow" button in the Actions tab
+
+concurrency:
+  group: kit-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      STARTER_REPO: alexanderMartian/landing-starter
+      BRANCH: kit-sync
+    steps:
+      - name: Check out the kit
+        uses: actions/checkout@v6
+        with:
+          path: kit
+
+      - name: Check out landing-starter (main)
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ env.STARTER_REPO }}
+          token: ${{ secrets.STARTER_TOKEN }}
+          path: starter
+
+      - name: Sync kit files into the starter
+        id: sync
+        run: |
+          node kit/tools/sync-starter.mjs starter | tee sync-report.txt
+          if [ -z "$(git -C starter status --porcelain)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Starter is already in sync — nothing to do."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Close a leftover pull request (starter already in sync)
+        if: steps.sync.outputs.changed == 'false'
+        working-directory: starter
+        env:
+          GH_TOKEN: ${{ secrets.STARTER_TOKEN }}
+        run: |
+          if [ -n "$(gh pr list --repo "$STARTER_REPO" --head "$BRANCH" --state open --json number --jq '.[0].number')" ]; then
+            gh pr close "$BRANCH" --repo "$STARTER_REPO" --delete-branch \
+              --comment "The starter already matches the kit — nothing to merge."
+            echo "Closed the leftover pull request."
+          fi
+
+      - name: Set up Node
+        if: steps.sync.outputs.changed == 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Install and check (lint + typecheck)
+        if: steps.sync.outputs.changed == 'true'
+        working-directory: starter
+        run: |
+          npm install -g pnpm@10
+          pnpm install --frozen-lockfile
+          pnpm lint
+          pnpm typecheck
+
+      - name: Open or update the pull request in landing-starter
+        if: steps.sync.outputs.changed == 'true'
+        working-directory: starter
+        env:
+          GH_TOKEN: ${{ secrets.STARTER_TOKEN }}
+          KIT_SHA: ${{ github.sha }}
+        run: |
+          git config user.name "landing-claude-kit sync"
+          git config user.email "landing-claude-kit@users.noreply.github.com"
+          # The branch is rebuilt from main every run, so the PR always shows the full current difference.
+          git checkout -B "$BRANCH"
+          git add -A
+          git commit -q -m "chore(kit): sync from landing-claude-kit@${KIT_SHA::7}"
+          git push --force origin "$BRANCH"
+
+          {
+            echo "Automatic sync of the kit files from landing-claude-kit (commit ${KIT_SHA::7})."
+            echo "Checks passed: \`pnpm lint\`, \`pnpm typecheck\`."
+            echo
+            echo "Review the changed files, then **Merge** when the group of kit changes is finished."
+            echo
+            echo '```'
+            cat ../sync-report.txt
+            echo '```'
+          } > ../pr-body.md
+
+          if [ -n "$(gh pr list --repo "$STARTER_REPO" --head "$BRANCH" --state open --json number --jq '.[0].number')" ]; then
+            gh pr edit "$BRANCH" --repo "$STARTER_REPO" --body-file ../pr-body.md
+            echo "Updated the open pull request."
+          else
+            gh pr create --repo "$STARTER_REPO" --base main --head "$BRANCH" \
+              --title "chore(kit): sync kit files" --body-file ../pr-body.md
+          fi

@@ -17,6 +17,27 @@ The kit lives in **two places**:
 When the original changes, the copy does **not** change by itself. `sync-starter.mjs` makes the copy the same
 as the original. Run it after a group of kit changes, or before you start a new order.
 
+## Automatic sync (GitHub Actions)
+
+You usually don't run the script yourself. When a push to `landing-claude-kit` changes kit files (`project/`),
+GitHub runs it automatically (`.github/workflows/sync-starter.yml`):
+
+1. it syncs the kit into a copy of the starter and runs `pnpm lint` + `pnpm typecheck`;
+2. if all is fine, it opens **one pull request** in `landing-starter` (branch `kit-sync`), or updates the one
+   that is already open — so several kit changes collect in the same pull request;
+3. you open it on GitHub (`landing-starter` → **Pull requests**), look at the list of changed files, and press
+   **Merge** when the group of changes is finished. Only then do new orders get the new kit.
+
+If the checks fail, nothing reaches the starter and GitHub emails you. If the kit is already in sync, an old
+open pull request is closed automatically. You can also start a run by hand: `landing-claude-kit` → **Actions** →
+**Sync kit into landing-starter** → **Run workflow**.
+
+It needs the secret `STARTER_TOKEN` in `landing-claude-kit` (Settings → Secrets and variables → Actions) —
+a token with access to `landing-starter` only (Contents and Pull requests: read and write). The token expires
+(about a year): when runs fail with an auth error, create a new token and replace the secret.
+
+The manual way below still works — use it if the automation is broken.
+
 ## What it syncs (and what not)
 
 | Kit (original) | Starter (copy) |
