@@ -1,0 +1,120 @@
+# Project: <CLIENT NAME> landing
+
+@AGENTS.md
+<!-- Next.js rules for AI agents (created by create-next-app / next dev): read the bundled docs in node_modules/next/dist/docs/ before writing Next.js code. -->
+
+<One line: what the business is, who the audience is, the main CTA.>
+Package: <Basic | Standard | Premium | custom | portfolio>. Live URL: <https://...>
+
+## Project status
+<!-- Header filled by /landing intake at project start; updated after every section.
+     The only source of truth for progress. -->
+- Business: <name — what it does, in one line>
+- Package: <Basic | Standard | Premium | custom | portfolio>   <!-- deal label only; skills read the feature switches below -->
+- SEO: <hygiene | full>   <!-- feature switches: filled by intake (defaults from packages.md when it exists, otherwise asked one by one) -->
+- Animations: <standard | rich>
+- Newsletter: <brevo | other: ... | no>   <!-- brevo = signup form + welcome email (autoresponder in the Brevo dashboard) -->
+- Analytics: <umami | ga4 | no>   <!-- umami: cookieless, no banner; ga4: needs a cookie consent banner -->
+- CMS: <no | sanity>   <!-- sanity: not implemented in this kit version -->
+- Support: <no | 30 days>
+- Design source: <figma | claude-design>
+- Figma file: <exact file name as shown in Figma>   <!-- line A only; figma-import checks it against the file open in Figma -->
+- Figma link: <https://www.figma.com/design/...> — a copy in my drafts, read through the Figma MCP Bridge plugin   <!-- line A only -->
+- Design frame: <node-id>, <W>×<H>   <!-- line A only; filled by figma-import step 1 -->
+- Reference: design/reference.html, <W>px   <!-- line B only; untouched backup in design/reference.orig.html -->
+- Language: <uk | en | ...>
+- Main CTA: <the one action a visitor must take, e.g. "Book a table">
+- Form: <resend | slack | telegram | other: ...>
+- Messenger: <whatsapp: +380... | telegram: @name | phone: +380... | no>   <!-- floating chat/call button -->
+- Hosting: cloudflare   <!-- always: the client's own Cloudflare account, built from this repo by Cloudflare -->
+- Repo: <https://github.com/alexanderMartian/<project>>   <!-- created with "Use this template" from https://github.com/alexanderMartian/landing-starter -->
+
+- Phase: intake   <!-- intake | scaffold | build | qa | done -->
+- Tokens: ⬜   <!-- ✅ when colors, fonts, type scale and spacing are in app/globals.css -->
+
+| # | Section | id | Figma node | Status | Notes |
+|---|---|---|---|---|---|
+| 1 | <filled by figma-import / html-import step 1> | `<id>` | <node-id; — on line B> | ⬜ | |
+
+Status: ⬜ not started · 🔄 in progress · ✅ done (spec match at the design width + rules OK at 360–2560 + lint/typecheck + committed)
+
+## Stack
+Next.js (App Router) + TypeScript · Tailwind CSS · shadcn/ui · lucide-react · Motion (`motion/react`) ·
+React Hook Form + Zod · Route Handlers: lead form via `FORM_PROVIDER` (resend | slack | telegram),
+`app/api/subscribe` for the newsletter (Brevo; only when `Newsletter:` is not `no`) ·
+next/image · next/font · Metadata API — SEO scope by the `SEO:` switch (see `/seo-setup`) · pnpm.
+Analytics per the `Analytics:` switch: `umami` (cookieless script, site ID from the client) or `ga4` (only together
+with the cookie consent banner — GA4 must not load before consent); `no` → no analytics code at all.
+Hosting: Cloudflare Workers via the OpenNext adapter, built by Cloudflare from the GitHub repo on every push —
+no Vercel- or Netlify-specific features anywhere.
+GSAP only if the client asked for it. Sanity CMS only when `CMS: sanity` (not implemented in this kit version yet).
+
+## Commands
+- `pnpm dev` — dev server on http://localhost:3000
+- `pnpm lint` / `pnpm typecheck` (runs `next typegen` first — route types like `LayoutProps`) / `pnpm format`
+- `pnpm build` then `pnpm start` — production build; `pnpm prod` — build + start on port 3001 (for Lighthouse)
+- `pnpm qa:visual [paths...]` — whole-page screenshots + checks at the standard widths (dev server must run)
+- `pnpm qa:lh` — Lighthouse summary (production server must run)
+- `node scripts/section-check.mjs <section-id> [--widths 360,1920]` — one section vs `design/<id>.*` + layout rules at 360–2560 → `.qa/sections/`
+- `node scripts/section-check.mjs --page` — every section's position on the page vs `design/page.json` (gaps between sections)
+- `node scripts/spec-from-html.mjs design/reference.html [--section <id>] [--force]` — line B only: measure the annotated reference → `design/page.json`, `*.spec.json`, `*.png`
+- `node scripts/design-compare.mjs [--offsets | --measure "<text>" | --shots [--section <id>]]` — manual measuring helpers (beacons from specs, text positions, side-by-side shots)
+- shadcn component: `pnpm dlx shadcn@latest add <name>` (style `new-york`, see `components.json`)
+- `pnpm check:size` — OpenNext build for Cloudflare + Worker size (free plan limit: 3 MB gzip). Linux/CI only — on Windows Cloudflare builds it for you after push; don't run it locally
+
+## Structure
+- `app/` — routes; `app/layout.tsx` holds fonts, metadata defaults, JSON-LD, `<MessengerButton />`
+- `app/privacy/page.tsx` (every package), `app/not-found.tsx` (custom 404), `app/thank-you/page.tsx` (Standard+; deleted on Basic) — texts in `content/site.ts`
+- `app/api/contact/route.ts` — lead form endpoint (`FORM_PROVIDER` switch); `app/api/subscribe/route.ts` — newsletter signup (Standard+)
+- `components/ui/` — shadcn (generated; edit only when needed)
+- `components/` — `ContactForm`, `NewsletterForm` (deleted when `Newsletter: no`), `MessengerButton` (`messenger` in content), `SocialIcons` + `BrandIcon` (brand SVGs)
+- `components/sections/` — one file per landing section (Hero, Services, Pricing, FAQ, Contact…)
+- `content/site.ts` — ALL texts, links, prices, contacts, and the `business` object (name, address, phone, hours — footer and JSON-LD are both built from it). Components never hardcode copy.
+- `lib/` — `utils.ts` (cn), `schemas.ts` (Zod schemas shared by client and server), `site-url.ts` (SITE_URL + IS_PRODUCTION), `notify.ts` (server-only delivery to Resend / Slack / Telegram / Brevo with plain `fetch`)
+- `wrangler.jsonc` (Worker name, IMAGES binding — the name and its self-reference are set by `/deploy`), `open-next.config.ts` (adapter, kept empty), `public/_headers` (cache for static files)
+- `public/` — images, favicons (`public/images/<section-id>/` — per-section assets)
+- `design/` — design references, two shapes by `Design source:`.
+  Line A (figma), written by `figma-import`: `page.json` (section positions and gaps), per section `<id>.png` + `<id>.spec.json`.
+  Line B (claude-design): `reference.html` (annotated with `id`/`data-spec` attributes only) + `reference.orig.html` (untouched backup) + the same `page.json` / `*.spec.json` / `*.png` generated by `spec-from-html.mjs`.
+  `*.png` there is gitignored.
+
+## Conventions
+- Server Components by default. `"use client"` only for interactivity (Motion, forms, toggles) and keep those components small.
+- Mobile-first Tailwind. Check 360px first.
+- No fixed heights on text, cards or sections: no `h-*`, no `max-h-*` + `overflow-hidden` on text. Height comes from content; sections use `min-h-*`; text width via `max-w-*`. Fixed sizes only for icons, avatars, dots.
+- Spacing between sections: `mt-section-*` utilities (from `design/page.json`), set on the section in `app/page.tsx`; sections accept `className`.
+- Colors, radii, fonts come from theme tokens — no raw hex values in components. Merge classes with `cn()`.
+- Images: always `next/image` with `width`/`height` or `fill` + `sizes`. Only the hero (LCP) image gets the `preload` prop — the official Next 16 replacement for the deprecated `priority`. Don't use `loading="eager"` + `fetchPriority="high"` instead: it gives no preload hint in `<head>`.
+- Fonts: `next/font`, families as in the design, `display: "swap"`. An extra family gets its own token/utility; never swap `--font-sans` for one section.
+- Animations: added at the end with `/animate` — CSS first (tokens in `globals.css`, `data-reveal` + one `RevealObserver`, hover via Tailwind classes), the Motion library only for what CSS can't do (exit, layout, drag); rich effects only when `Animations: rich`. Never animate the first screen on load; only transform/opacity; everything respects `prefers-reduced-motion`. Don't add animations while building sections.
+- Forms: one Zod schema in `lib/schemas.ts` → `zodResolver` on the client AND `safeParse` in the route handler. Add a honeypot field (validated loosely — the route answers a filled honeypot with a fake success). Return `{ ok: boolean, error?: string }`.
+- Server code calls external services with plain `fetch` (see `lib/notify.ts`), never their SDKs — the Worker must stay far below Cloudflare's 3 MB free-plan limit. Visitor input goes out as plain text only (Slack: escape `& < >`).
+- Security headers and the CSP live in `next.config.ts`; the CSP is a list with a comment per line — add a service's domain as its own commented line, never rewrite the list. `'unsafe-eval'` stays dev-only.
+- Social icons: `<SocialIcons />` / `<BrandIcon />` with brand SVGs from Simple Icons (CC0). Lucide has no brand logos — use it only for generic UI icons.
+- `next` stays ≥ 16.2.3 and is updated together with `@opennextjs/cloudflare` (the adapter supports specific Next versions).
+- Secrets only in env vars: `FORM_PROVIDER`, `RESEND_API_KEY`, `SLACK_WEBHOOK_URL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `CONTACT_FROM_EMAIL`, `CONTACT_TO_EMAIL`, newsletter keys (`BREVO_API_KEY`, `BREVO_LIST_ID`). Never `NEXT_PUBLIC_` for secrets. Keep `.env.example` updated (it also lists the public values `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_ENV` and, when used, `NEXT_PUBLIC_UMAMI_WEBSITE_ID` / `NEXT_PUBLIC_GA_ID`).
+- SEO: scope depends on the `SEO:` switch — `/seo-setup` does `hygiene` or `full`. The domain lives only in `lib/site-url.ts`: `NEXT_PUBLIC_SITE_URL` is explicit, `NEXT_PUBLIC_ENV=production` is set only in the host's production environment, so indexing is fail-closed. Exactly one `<h1>` per page; `<html lang>` set.
+- Accessibility: semantic tags (`header`, `main`, `section` with headings, `footer`), labels on all inputs, visible focus, links for navigation / buttons for actions, alt text on meaningful images (`alt=""` on decorative).
+- TypeScript strict: no `any`, no unnecessary `!`.
+- Never invent testimonials, reviews, client logos, stats or awards. Design copy (Lorem ipsum included) is rendered verbatim; fake copy is marked with a `// PLACEHOLDER: ...` comment above the field in `content/site.ts` — never inside the rendered text or `alt`. `alt` describes the image.
+
+## Decisions
+<!-- Deliberate choices with a date, one line each (accepted Lighthouse score, placeholder links, skipped features…).
+     /client-copy adds a line here for every section whose copy it rewrote (the section's spec gets "copyUpdated": true);
+     /seo-setup adds the agreed keyword phrases. Reviewers and agents read this and must not report these as problems. -->
+
+## Definition of Done
+1. Section/feature done → `pnpm lint` and `pnpm typecheck` pass.
+2. Before showing the client → `pnpm build` passes, then I run (or ask you to run) `visual-qa` and `landing-auditor`. Target Lighthouse ≥ 90 in every category on mobile.
+3. Before deploy → `code-reviewer` on the full diff, no Critical items left.
+
+## Don't
+- Don't install packages, change the stack, or add a CMS without asking.
+- Don't edit `components/ui/` wholesale or reformat files you didn't change.
+- Don't start or stop the dev / production servers (`pnpm dev`, `pnpm prod`) — if a check needs one, ask me to start it.
+- Don't create `middleware.ts` / `proxy.ts` (the OpenNext adapter doesn't support `proxy.ts` yet; headers go through `next.config.ts`).
+- Don't enable `cacheComponents` / `"use cache"` (create-next-app 16.4 turns it on; a static landing doesn't need it) and don't use `export const runtime = "edge"` (unsupported by the adapter).
+- Don't rewrite files with shell commands — Edit/Write only, so the diff is visible. Line endings are normalized by `.gitattributes`; don't "fix" them with scripts.
+
+# Compact instructions
+When compacting, keep: current task and its acceptance criteria, files changed, failing checks and their errors. Drop exploration output and old screenshots.

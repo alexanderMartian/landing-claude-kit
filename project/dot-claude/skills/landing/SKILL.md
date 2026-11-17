@@ -1,0 +1,163 @@
+---
+name: landing
+description: Orchestrator for a client landing project. Runs the intake questionnaire, fills the Project status block in CLAUDE.md, detects the current phase (intake / scaffold / build / qa / done) and routes to the right skill or tells the next step. Two design lines share one core: figma (Figma MCP Bridge) and claude-design (HTML reference in design/reference.html). Use when the user runs /landing or asks "what's next" on a landing project.
+---
+
+# /landing — orchestrator v2
+
+1. Read `## Project status` at the top of `CLAUDE.md`. If the block is missing or still has `<...>`
+   placeholders, the project is in `intake`. Otherwise act by the `Phase:` line.
+2. Do one step, then report in 2–3 lines (Ukrainian) and stop.
+3. Always end with one line: `Next: <exact command or skill>`.
+
+## Phase: intake
+
+Ask everything in ONE message, numbered:
+
+1. Client / project name.
+2. Package: `Basic | Standard | Premium | custom | portfolio` — a deal label only (see "Feature
+   switches" below).
+3. Design source: `figma` → ask for the Figma file link; `claude-design` → ask for the approved
+   HTML file (it will live at `design/reference.html`). There is no third option: when the client
+   brought no design, the user creates one in Claude Design first and hands over the HTML.
+4. Site language.
+5. Lead form delivery — where submissions go: `resend (email) | slack | telegram | other (name it)`.
+6. Messenger button: `whatsapp (number) | telegram (@name) | phone (number) | no`.
+7. Main CTA — the one action a visitor must take (e.g. "Book a table", "Order a call").
+8. GitHub repo of this project (created from the `landing-starter` template) — the link, or "not yet".
+9. Feature switches — see below.
+
+Hosting is not asked: it is always Cloudflare (the client's own account, built from the GitHub repo) —
+write `Hosting: cloudflare`.
+
+### Feature switches
+Skills read these six switches in the `CLAUDE.md` header, not `Package:` (single exception:
+`Package: portfolio` tells `/seo-setup` and the agents to keep JSON-LD to `WebSite`):
+
+| Switch | Values | Read by |
+|---|---|---|
+| `SEO:` | `hygiene \| full` | `/seo-setup`, `landing-auditor`, `code-reviewer` |
+| `Animations:` | `standard \| rich` | `/animate` |
+| `Newsletter:` | `brevo \| other: … \| no` | intake, done checklist |
+| `Analytics:` | `umami \| ga4 \| no` | `code-reviewer`, done checklist |
+| `CMS:` | `no \| sanity` | done checklist (sanity not implemented in this kit version) |
+| `Support:` | `no \| 30 days` | done checklist |
+
+Package defaults and extras live in `.claude/skills/landing/references/packages.md`.
+
+How intake fills them:
+- `references/packages.md` exists → the intake message asks two switch questions only: "any extras
+  ordered?" and "analytics: Umami (default) or Google Analytics?". After the answers, take the chosen
+  package's switch values from `packages.md`, apply the extras and the analytics answer (only where the
+  package includes analytics), show the result in one line ("Standard → SEO full, Animations standard,
+  Newsletter brevo, Analytics umami, …") and ask a short follow-up only if something is still open
+  (e.g. the answer was `custom`).
+- `packages.md` is missing, or the package is `custom` / not in it → add the six switches to the same
+  intake message as one question each.
+- `portfolio` → `SEO: full` (the skill keeps JSON-LD to `WebSite`), `Newsletter: no`, `CMS: no`,
+  `Support: no`; ask only `Animations` and `Analytics`.
+
+Then fill the `## Project status` header of `CLAUDE.md` with the answers (create the block if
+missing) and set `Phase: scaffold`. Rules for the answers:
+
+- An `other` answer is recorded as given (e.g. `Form: SendPulse`, `Newsletter: other: MailerLite`) and
+  means custom setup later — say so in one line (same single route handler, configured manually by
+  that service's docs). Never block on it.
+- The section table is NOT filled here — sections are mapped by `figma-import` step 1 (line A) or
+  `html-import` step 1 (line B).
+
+## Phase: scaffold
+
+The project is a repo created from the `landing-starter` template —
+https://github.com/alexanderMartian/landing-starter, button "Use this template" (README there). Common checks:
+`package.json` with the `qa:*` scripts, `.claude/`, `scripts/`, `wrangler.jsonc` and `.gitignore` with
+`.qa/` and `design/*.png` exist; `node_modules` is installed. A project NOT made from the starter → say
+so, give the template link above, and stop: copying the kit by hand is not supported in v2.
+
+Then adapt the starter to the intake answers — one step, show the file list before editing, commit
+after the user's OK (`chore: scaffold from intake`):
+- `content/site.ts`: `lang`, `business` (name, tagline; email / phone / address only if given),
+  `messenger` from the `Messenger:` line, `social` URLs if given. Anything not given keeps its
+  `// PLACEHOLDER` comment.
+- `Package: Basic` → delete `app/thank-you/` and set
+  `contactForm.redirectToThankYou: false`; Standard / Premium → keep it, set `true`.
+- `Newsletter: no` → delete `app/api/subscribe/` and `components/NewsletterForm.tsx`, and remove the
+  Brevo lines from `.env.example`.
+- `Analytics: no` → remove the analytics lines from `.env.example`.
+Then `pnpm lint` and `pnpm typecheck` must pass.
+
+Then by `Design source:`
+
+- **figma** — `.mcp.json` is copied into the project and the `figma-bridge` MCP tool `list_files`
+  returns the design file (Figma Desktop open + Figma MCP Bridge plugin running).
+- **claude-design** — `design/reference.html` exists, and `node scripts/spec-from-html.mjs` has been
+  run: `design/page.json`, `design/*.spec.json` and `design/*.png` are present. If the reference is
+  missing, tell the user to export the approved Claude Design page as HTML to
+  `design/reference.html` — never design or invent it yourself.
+
+Tell the user only the missing items. When all pass → set `Phase: build`.
+
+## Phase: build
+
+Take the first section marked 🔄, otherwise the first ⬜, and run the import skill for it:
+
+- line A (`figma`) → `figma-import`;
+- line B (`claude-design`) → `html-import`. If that skill is not in `.claude/skills/` yet, say it
+  is not installed in this kit version and stop.
+
+When all sections are ✅ → run `node scripts/section-check.mjs --page` (must be OK), set
+`Phase: qa`. On line A also tell the user Figma is no longer needed:
+`Rename-Item .mcp.json .mcp.json.off` stops the Figma MCP Bridge server from starting in this
+project (explain the command in one line). Line B has nothing to switch off.
+
+## Phase: qa
+
+Suggest, in this order:
+
+1. `visual-qa` (dev server running);
+2. `/seo-setup` if not done — for EVERY project: the skill reads `SEO:` and does `hygiene` or `full`;
+3. `/animate` if not done — REQUIRED: scroll animations are sold in every package (standard set;
+   rich effects only when `Animations: rich`). Added after visual-qa, never while building sections —
+   section-check compares static screenshots;
+4. `landing-auditor` (needs the production build: the user runs `pnpm prod` → port 3001; dev on
+   3000 can keep running);
+5. `code-reviewer`.
+
+Never launch an agent yourself — name it and wait for the user to ask. When there are no Critical
+issues → set `Phase: done`.
+
+## Phase: done
+
+First deploy: suggest `/deploy` — it owns everything about Cloudflare (Worker name, the client's
+account, Git connection, production / preview variables, domain, checking the live site). If the
+skill is not in `.claude/skills/` yet, say it is not installed in this kit version.
+
+Handover checklist — always: `PLACEHOLDER` comments resolved (grep the repo) and no lorem ipsum
+left; scroll animations in place (`/animate` done, reduced-motion respected); lead form tested on
+production; the messenger button opens the real chat / number (if there is one); Privacy Policy and
+404 pages in place; `/deploy` finished — live on the client's Cloudflare account with HTTPS;
+Lighthouse ≥ 90 mobile. Then by switch:
+- `Newsletter: brevo` → signup tested on production AND the welcome email (autoresponder in the Brevo
+  dashboard) arrives.
+- `Analytics: umami` → the client's Umami site ID is set and a visit shows up in Umami.
+- `Analytics: ga4` → GA4 loads only after consent in the cookie banner (reject → no GA requests), and
+  a visit shows up in GA4 real-time. If the cookie banner isn't in the kit yet, say so plainly.
+- `CMS: sanity` → CMS handover; say plainly that the Sanity integration is not implemented in this
+  kit version yet.
+- `Support:` not `no` → the support window is agreed with the client (start date + length).
+
+Before giving the repo to a client: remove `design/` (and optionally the `data-spec` attributes).
+Report what's left.
+
+## Rules
+
+- If the user asks for Figma work and `.mcp.json` is missing but `.mcp.json.off` exists, tell them
+  to run `Rename-Item .mcp.json.off .mcp.json` and restart Claude Code.
+- The `Phase:` line and the section table in `CLAUDE.md` are the only source of truth. Update them;
+  never track progress elsewhere.
+- Package facts (what each package includes, its switch defaults, extras) live in
+  `references/packages.md` — never
+  restate them here. Skills read the switches, not `Package:` (except the `portfolio` JSON-LD rule).
+- No implementation details here — they live in `figma-import`, `html-import`, `seo-setup`,
+  `animate`, `client-copy` and the agents.
+- Don't skip phases. If the user asks to jump ahead, warn once in one line, then do what they ask.

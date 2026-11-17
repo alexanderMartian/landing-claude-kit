@@ -1,0 +1,187 @@
+---
+name: html-import
+description: Builds one landing section at a time from an HTML reference page (design/reference.html, exported from Claude Design) — line B of the kit. Annotates the reference with section ids and data-spec marks, generates the page map and per-section specs with scripts/spec-from-html.mjs, plans responsive behaviour from patterns, codes the section mobile-first for 360–2560 px, verifies the design width by numbers and pixel diff, other widths by layout rules and the whole page by section positions, then commits. Use when the user runs /html-import, asks to build a section from an HTML reference, or /landing routes to the build phase on the claude-design line.
+---
+
+# HTML import — one section per run
+
+Line B twin of `figma-import`: same principles, same step order, same checks — only the design
+source differs. Where this file is silent, `figma-import` rules apply (responsive patterns, build
+rules, verification discipline).
+
+## Principles
+1. **The reference is the truth only at its design width** (usually 1920). Every other width
+   follows `.claude/skills/_shared/references/responsive-patterns.md` and
+   `.claude/skills/_shared/references/breakpoints.md`, not guesses.
+2. **Numbers over eyes.** Spec mismatches from `scripts/section-check.mjs` are fixed first; images
+   are a final check for what numbers can't catch.
+3. **The spec is generated, never hand-written.** `scripts/spec-from-html.mjs` is the only writer
+   of `design/page.json` and `design/*.spec.json`. Wrong value in a spec = wrong annotation in the
+   reference → fix the attribute, re-run the script (`--section <id>`), never edit the JSON. The
+   one sanctioned foreign mark is a top-level `"copyUpdated": true` set by /client-copy — the
+   script respects it (won't overwrite without `--force`); never remove it, never set it yourself.
+4. **The reference is read whole ONCE** (step 1). After that read only the current section's
+   fragment (line range between its `id` and the next section). Never re-read the full file for a
+   section — the spec and `content/site.ts` are the memory.
+5. **One section per run, end to end:** desktop match → all widths → page positions →
+   lint/typecheck → status → commit. Never start the next section in the same run.
+6. **Keep the Pro limit:** read at most ~5 images per section (same budget as figma-import).
+   Prefer text reports.
+7. **Height comes from content.** No fixed heights on text, cards or sections. A height mismatch
+   means typography or spacing is off — find which.
+
+## 0. Preconditions — check, stop with a short Ukrainian message if any fails
+- `design/reference.html` exists. If not: the user exports the approved Claude Design page as HTML
+  to that path — never design or invent it yourself.
+- Playwright is installed (`pnpm exec playwright --version`); if not, ask before installing
+  (`pnpm add -D playwright` + `pnpm exec playwright install chromium`) — never add dependencies
+  without the user's OK.
+- Dev server: `node scripts/visual-check.mjs --ping`. If down, ask the user to run `pnpm dev`.
+  Never start servers yourself.
+- `CLAUDE.md` has `## Project status`.
+
+## 1. Map and annotate the page (only when the status table is empty or `design/page.json` is missing)
+1. **Backup first:** copy `design/reference.html` → `design/reference.orig.html`. The backup is
+   never edited again; it is the proof of what Claude Design delivered.
+2. Read the reference once, whole. Identify the top-level sections (header, hero, …, footer).
+3. **Annotate — attributes only, nothing else:**
+   - each section element gets `id="<kebab-id>"` (`section[id]`, `header[id]`, `footer[id]` — the
+     selectors `spec-from-html.mjs` scans for);
+   - 6–15 key elements per section get `data-spec="<id>-<name>"` (section box needs no mark — its
+     key is its id): headings, one body text, buttons, one representative card, media, absolutely
+     positioned decor, every item of a repeated row.
+   - Allowed edits: ADD `id` / `data-spec` attributes to existing elements. Forbidden: adding,
+     removing, wrapping or renaming elements, touching classes, styles, text or attributes that
+     exist. If sections are plain `<div>`s and CSS has no tag selectors (`div`, `section`,
+     `body >` …), renaming the wrapper tag `div` → `section` is allowed; if CSS targets tags, stop
+     and ask.
+   - **Verify the annotation:** `diff design/reference.orig.html design/reference.html` — every
+     changed line may differ only by an inserted `id="…"` or `data-spec="…"`. Any other diff =
+     revert and redo.
+4. `node scripts/spec-from-html.mjs design/reference.html` → writes `design/page.json`,
+   `design/<id>.spec.json` and `design/<id>.png` for every section. Read its report: fix every
+   warning (duplicate ids, negative `gapBefore`, "no [data-spec]") by fixing annotation and
+   re-running.
+5. Fill the status table in `CLAUDE.md`: Section (clean name), `id`, ⬜ (no node ids on line B).
+   Add `Reference: design/reference.html, <W>px` above the table.
+6. Show the table **with `gapBefore`** from `page.json` in one message and ask to confirm
+   (merge / split / skip). Wait for the answer.
+
+## 2. Tokens and fonts (first section only; extend when new values appear)
+- Collect tokens from the reference's CSS (inline `<style>` or linked files next to it): colors →
+  shadcn variables + brand extras, type scale (fluid per `_shared/references/breakpoints.md`),
+  radii, shadows, content width. Write into `app/globals.css`.
+- **Section spacing:** one `@utility mt-section-<name>` per distinct `gapBefore` > 0 in
+  `design/page.json` (fluid, `_shared/references/breakpoints.md` → Spacing between sections).
+- **Fonts:** the reference usually loads Google Fonts via `<link>` — map to `next/font/google`,
+  only the weights actually used. A font that isn't on Google Fonts → stop and ask for files
+  (`next/font/local`). More than 2 families → tell the user (same rule as figma-import).
+- Set `Tokens: ✅` in the status.
+
+## 3. Pull the section (fragment only)
+1. Read only this section's HTML fragment (grep the `id`, read that line range) plus the CSS rules
+   it uses. A **repeated section** (same structure as one already built): reuse the component, add
+   the data, make sure its elements carry `data-spec` in the reference, re-run
+   `spec-from-html.mjs --section <id>`, check. Any change to the shared component → agree with the
+   user, then re-check every section that uses it.
+2. **Images:** localize every image the section references into `public/images/<id>/` —
+   kebab-case names: copy local files from the reference's folder; download remote URLs (Unsplash
+   etc.) with `curl -L -o public/images/<id>/<name>.jpg "<url>"` (`-L` follows redirects, `-o`
+   names the output file). The built site must never depend on a foreign CDN. Generic icons →
+   `lucide-react`; inline SVG logos/illustrations → `public/images/<id>/<name>.svg`. Put one line
+   in the report: remote images need a commercial-use license check before handover.
+3. Texts → `content/site.ts` **verbatim**, Lorem ipsum included — `// PLACEHOLDER: lorem from the
+   design` as a code comment, never inside rendered strings. HTML is literal: UPPERCASE is visible
+   in the markup (no image-guessing needed) — keep the written case, note `text-transform:
+   uppercase` from CSS where used. Obvious typos: fix and list each as «було → стало» in the
+   report (brand names and wordplay stay).
+
+## 4. Responsive plan — mandatory stop
+Step 3 is finished before the plan: spec exists (generated in step 1), texts are in
+`content/site.ts`, assets are in `public/images/<id>/`. The reference is usually desktop-only, so
+every width below it comes from patterns. Read
+`_shared/references/responsive-patterns.md`, split the section into blocks, pick one pattern per
+block, post the plan in Ukrainian (max 8 lines, same table format as figma-import step 4) + one
+line for the spacing above the section — **and stop**. Wait for the user's OK.
+
+## 5. Build — mobile-first, all widths in one pass
+Same rules as `figma-import` step 5 (read `figma-import/references/figma-mapping.md` → Sizes/
+Tokens sections still apply where they are not Figma-specific, plus
+`_shared/references/breakpoints.md`):
+- `components/sections/<Name>.tsx`, Server Component, `<section id="<id>">`; `data-spec` values in
+  the code = **exactly the keys annotated in the reference** — otherwise `section-check` can't
+  match elements. Render in `app/page.tsx` in design order; spacing via `mt-section-*` from
+  `page.json`.
+- Base classes = 360 px, then `md:` `lg:` `xl:` `2xl:` `3xl:`. Translate structure, don't copy
+  coordinates: flex/grid + gap + padding; `max-w-*`; tokens only (no raw hex). Images:
+  `next/image` with real `sizes`; `preload` only on the hero (LCP) image. Menus, accordions,
+  dialogs → shadcn components.
+
+## 6. Verify the design width (loop, max 3 iterations)
+1. `node scripts/section-check.mjs <id> --widths 1920` — fix every spec mismatch and every `texts`
+   line; numbers win over impressions.
+2. When numbers are clean, **always** open `.qa/sections/<id>-diff.png` and explain every red zone
+   (font rendering / fixed typo / real difference). A word or shape drawn twice = a shifted
+   element → fix the position. For manual measuring between iterations use
+   `node scripts/design-compare.mjs --offsets` (beacons from the specs) or `--measure "<text>"`.
+3. A spec value that looks wrong = wrong annotation → fix the attribute in `design/reference.html`
+   (attributes only!), re-run `spec-from-html.mjs --section <id>`, re-check.
+4. Anti-oscillation and the 3-iteration stop: same as figma-import.
+
+## 7. Verify all widths and the page (max 2 rounds)
+1. `node scripts/section-check.mjs <id>` — 360, 412, 768, 1024, 1280, 1440, 1920, 2560; fix every
+   "Layout rules" item and "content stretches beyond design".
+2. Always look at `.qa/sections/<id>-360.png`; other widths only if flagged. Desktop must not
+   regress.
+3. `node scripts/section-check.mjs --page` — every built section starts at its reference `y` at
+   the design width, no touching or overlapping at any width.
+
+## 8. Finish
+- `pnpm lint`, then `pnpm typecheck`; fix until both pass.
+- Shared changes (`app/globals.css`, `app/layout.tsx`, shared components) → re-run `section-check`
+  for every ✅ section that uses them, and `--page`.
+- Status table: section → ✅; Notes = spec + texts count, pixel diff with red-zone explanations,
+  known differences, placeholders.
+- **Commit = everything this section touched** (`git status` first; ignored files stay out, never
+  `git add -f`). Propose `feat(<id>): build section from reference` with the file list. Commit
+  only after the user says yes.
+
+## Re-pull (the reference changed for this section)
+The user replaces `design/reference.html` (and the backup: new export → new
+`reference.orig.html`), annotation is restored on the new markup (attributes only, verified by
+diff), then `spec-from-html.mjs --section <id>`. A spec with `copyUpdated` needs `--force` — only
+with the user's explicit OK, because it re-enables the text check against the reference copy.
+
+## Image budget per section
+`design/<id>.png` (0–1) · `<id>-diff.png` (1–2) · `<id>-360.png` (1) · flagged widths (0–2).
+
+## Context hygiene
+One section per session: after the commit, tell the user to run `/clear` before the next section.
+Never read the whole reference twice. Long tasks arrive as `.qa/prompts/<name>.md` — read the file.
+
+## Report (Ukrainian, max 10 lines)
+```
+<Section> ✅ — spec 14/14 · texts 20/20 · pixel diff 2.1% · 7 widths OK · page OK
+Red zones: <each zone → what it is>
+Fixed: <short list>
+Left: <none | differences and why>
+Placeholders: <none | fields with // PLACEHOLDER>
+Typos fixed: <none | «було → стало»>
+Images: <N local, M downloaded — license check before handover | all local>
+Next: /clear, then /html-import <next section> (or /landing)
+```
+
+## Stop and ask when
+`design/reference.html` missing or doesn't render · sections not separable (one flat div soup and
+CSS blocks tag renaming) · annotation diff shows anything beyond added attributes · font not on
+Google Fonts · a remote image won't download (auth, dead link) · a responsive choice hides or
+reorders content · `copyUpdated` spec would need `--force` · still mismatching after 3 iterations.
+
+## Don't
+- Don't edit `design/reference.orig.html`, spec JSONs, `scripts/` or `.claude/` to pass a check.
+- Don't change anything in `design/reference.html` except adding `id` / `data-spec` attributes.
+- Don't leave `<img src="https://…">` remote URLs in the built site.
+- Don't put `h-*`, `max-h-*` + `overflow-hidden` or `line-clamp` on text to make it fit.
+- Don't render `[PLACEHOLDER …]` or invented copy — reference texts verbatim, markers in comments.
+- Don't touch other sections' files, install packages or add fonts without asking, or hardcode copy.
+- Don't use the `visual-qa` agent here — it checks technical bugs, not design match.
