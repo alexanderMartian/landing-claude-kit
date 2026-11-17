@@ -14,4 +14,6 @@
 - Shell commands must work in PowerShell (no `&&` chains on old PowerShell, use `;` or separate commands; no `rm -rf`, use `Remove-Item -Recurse -Force`).
 - Your own Bash tool on Windows runs Git Bash, not PowerShell: use relative paths with forward slashes (`scripts/section-check.mjs`, `design/page.json`) and quote Windows paths. Commands you give me to run stay PowerShell.
 - Commits: Conventional Commits (`feat:`, `fix:`, `chore:`…). Don't commit or push unless I ask.
+  Exception — kit-build sessions (a repo with `BUILD.md`): my "ok" on a card also means "commit and push this card"
+  (one card = one commit).
 - If something is ambiguous, ask one short question instead of guessing.
