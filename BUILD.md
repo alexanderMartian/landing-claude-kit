@@ -65,13 +65,13 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
 | 19 | `agents/` (visual-qa, code-reviewer, landing-auditor) | ✅ 2026-11-16 | visual-qa: ширини +412, «дизайн-збіг (Figma або HTML-референс) — не моя робота». landing-auditor: Step 0 читає Package+Decisions, перевірки [all]/[std+] (Basic = hygiene, відсутність full-SEO — лише інфо-рядок); LCP = лише проп `preload`; robots через NEXT_PUBLIC_ENV/lib/site-url.ts; self-serving review markup = Critical. code-reviewer: правила верстки не дублюються — перевірка проти `## Conventions` з цитуванням рядка; HSTS і версія Node — без Vercel, за полем Hosting; LCP = `preload`; SEO за Package; шлях breakpoints → `_shared/references/`; + api/subscribe, FORM_PROVIDER, Slack/Telegram-розмітка, wa.me, заборона Vercel-only пакетів · 2026-11-16: auditor і reviewer читають SEO: (маркер [std+] → [full]); перевірку аналітики/GA4 прибрано |
 | 20 | `figma/mcp.json` | ✅ 2026-11-15 | дослівна копія з v1 `project/.mcp.json` (figma-bridge, stdio, npx @gethopp/figma-mcp-bridge@0.0.25); у kit'і зберігається БЕЗ крапки (`figma/mcp.json`) — віддалені інструменти не можуть писати файл `.mcp.json`, як і папки `.claude` (та сама конвенція, що dot-claude); scaffold на лінії A копіює його в корінь проєкту як `.mcp.json` |
 | 21 | `landing-starter` (окремий репозиторій) | ✅ 2026-11-17 | робиться, коли 2–19 устаканяться · 2026-11-16: template-репозиторій на GitHub Олександра (рішення про схему репозиторіїв); входять шаблони сторінок Privacy Policy, 404, thank-you; аналітика (Umami / GA4) і cookie-банер — лише за перемикачем, за замовчуванням нічого; розсилка — лише Brevo · 2026-11-16 ПАУЗА 🔄: основа starter'а (create-next-app з нуля / шаблон Cloudflare C3 + OpenNext / шаблони shadcn чи Next.js / open-source шаблони лендінгів) обирається за зовнішнім аналізом — промпт «starter-base-analysis» Олександр запускає в окремій сесії з веб-пошуком, звіт принесе в чат, у kit промпт не кладеться. Після звіту: картка №21 → «ок» → збірка starter'а в НОВІЙ сесії (контекст поточної перевантажений; усе потрібне — у BUILD.md і файлах kit'а). Відкриті питання картки: (1) прибрати override радіусів shadcn (`--radius-*` через calc) — пропозиція так; (2) Resend / Slack / Telegram / Brevo — звичайним fetch замість SDK — пропозиція так; (3) файли kit'а (CLAUDE.md, .claude/, scripts/) всередині starter'а + правило «змінив kit → синхронізуй starter» — пропозиція так; (4) сторінка thank-you на Basic: лишати (форма показує повідомлення на місці) чи видаляти на scaffold. Готується паралельно: GitHub підключено до Claude + порожній приватний репозиторій `landing-starter` (Template repository — галочку ставить Олександр наприкінці). · 2026-11-16 22:10: аналіз отримано (рішення «АНАЛІЗ ОСНОВИ STARTER'А»); збираємо В ЦІЙ сесії (Олександр обрав); у starter також wrangler.jsonc + open-next.config.ts (частина колишньої №22). Лишається питання (4) thank-you на Basic · 2026-11-16 22:45 ЗІБРАНО й перевірено (рішення «landing-starter ЗІБРАНО»); ⏳ лишилось: push у GitHub (встановити Claude GitHub App на репозиторій або архів + ручний push), галочка Template repository · 2026-11-17: ЗАВАНТАЖЕНО на GitHub — alexanderMartian/landing-starter (приватний), гілка main, коміт bb38fec, 61 файл; звірено клоном з GitHub. Галочку «Template repository» (Settings → General) ставить Олександр |
-| 22 | Скіл `/deploy` (Cloudflare Workers + OpenNext) | ⬜ | з перевіркою за актуальними доками · 2026-11-16: лише Cloudflare; Cloudflare Pages + next-on-pages застаріли → Workers через @opennextjs/cloudflare; збірка на боці Cloudflare з GitHub (Git-інтеграція), а не на Windows; прев'ю-гілки ↔ NEXT_PUBLIC_ENV лише для production; перевірити, що буде з підключенням після transfer репозиторію клієнту; версія Node збірки · 2026-11-16: конфіги адаптера (wrangler.jsonc, open-next.config.ts, images binding) переїхали в starter (№21); тут лишається чеклист підключення Cloudflare-акаунта клієнта: запрошення учасником, Git-інтеграція до репозиторію замовлення, build-змінні для production і preview тригерів, домен / піддомен, секрети форми · 2026-11-17: стає СКІЛОМ `/deploy` (рішення «ДЕПЛОЙ = окремий скіл»), основа — звіт Fable про Cloudflare / аналітику / cookie-банер |
+| 22 | Скіл `/deploy` (Cloudflare Workers + OpenNext) | ✅ 2026-11-18 | ЗІБРАНО (рішення «ДЕПЛОЙ ЗІБРАНО»): kit — `project/dot-claude/skills/deploy/SKILL.md` (кроки 0–9, стан у рядку `Deploy:`), `references/client-messages.md` (3 англ. повідомлення клієнту), `references/troubleshooting.md` (ознака → причина → рішення; аналітика — не тут); starter напряму, коміт e3be12a — next.config.ts (правило живий/тестовий), lib/site-url.ts (`||`), lib/notify.ts (`[PREVIEW]`), wrangler.jsonc (workers_dev, preview_urls, keep_vars), .node-version (24), .env.example (`PRODUCTION_URL`); перевірено 5 імітованими збірками (ПК / тестова гілка / main без адреси / живий / помилкова змінна в дашборді). Узгоджено: project/CLAUDE.md, /landing, /seo-setup, landing-auditor, code-reviewer. Справжня перевірка на Cloudflare — на двох тестових проєктах Олександра (другий Cloudflare-акаунт як «клієнт») · раніше: з перевіркою за актуальними доками · 2026-11-16: лише Cloudflare; Cloudflare Pages + next-on-pages застаріли → Workers через @opennextjs/cloudflare; збірка на боці Cloudflare з GitHub (Git-інтеграція), а не на Windows; прев'ю-гілки ↔ NEXT_PUBLIC_ENV лише для production; перевірити, що буде з підключенням після transfer репозиторію клієнту; версія Node збірки · 2026-11-16: конфіги адаптера (wrangler.jsonc, open-next.config.ts, images binding) переїхали в starter (№21); тут лишається чеклист підключення Cloudflare-акаунта клієнта: запрошення учасником, Git-інтеграція до репозиторію замовлення, build-змінні для production і preview тригерів, домен / піддомен, секрети форми · 2026-11-17: стає СКІЛОМ `/deploy` (рішення «ДЕПЛОЙ = окремий скіл»), основа — звіт Fable про Cloudflare / аналітику / cookie-банер |
 | 23 | `KIT-TODO.md` 2.0 | ⬜ | перенести лише живі ⬜ з v1 |
 | 24 | `README.md` | 🔄 | пишеться В КІНЦІ, коли всі інструменти працюють (рішення 2026-11-15) · 2026-11-17: ПОЧАТО — README.md у корені kit'а з розділом «How it works» (прості англ. слова: GitHub — головне місце; новий чат; ПК + git pull; starter оновлює Claude; нове замовлення; одне правило) і таблицею «що де». Повний посібник (скіли, агенти, процес замовлення) — наприкінці збірки |
 | 25 | Процес re-pull (дизайн секції змінився після верстки) | ⬜ | спроєктувати цілісно: що зі spec (перенесення `copyUpdated`), з текстами після /client-copy, з закомміченим кодом; зараз у figma-import лише побіжні згадки re-pull |
 | 26 | Мульти-артборд: мобільний/планшетний макет як другий вимірюваний spec | ⬜ | зараз додаткові артборди — лише візуальний референс (цифри тільки на ширині десктопа); розширити spec до кількох фреймів (1920/360/…), spec-from-html і figma-import знімають кожен, section-check звіряє на своїй ширині. Брати в роботу з першим реальним замовленням із двома артбордами |
 | 27 | Багатосторінковість: додаткова сторінка за макетом | ⬜ | НОВА 2026-11-16: Premium (1 сторінка на вибір) і extra «Additional page $45». Зараз kit — одна сторінка (одна таблиця секцій, один page.json, section-check --page). Треба: таблиця секцій і page.json на кожну сторінку, figma-import/html-import/section-check з параметром сторінки. Типові Privacy/404/thank-you — НЕ тут, вони в starter (№21) |
-| 28 | Cookie-банер (лише `Analytics: ga4`) | ⬜ | НОВА 2026-11-16: бібліотека vanilla-cookieconsent (MIT, без залежностей, без акаунта) + Google Consent Mode v2 (за замовчуванням denied, GA не вантажиться до згоди); посилання «налаштування cookies» у футері; при Umami банер не потрібен |
+| 28 | Аналітика (Umami / GA4) + cookie-банер | ⬜ | РОЗШИРЕНО 2026-11-18 (було «Cookie-банер, лише ga4»): перемикач `Analytics:` є, але скрипт Umami зараз ніхто не вставляє. Пропозиція — окремий скіл `/analytics` (як /seo-setup): umami → скрипт (лише на живому сайті, data-domains = хост); ga4 → GA4 basic consent mode + банер; домени аналітики в CSP окремими рядками; подія «заявка» (umami.track / gtag generate_lead) після успішної відправки; таблиця помилок аналітики («Umami з нулями», CSP-помилки доменів аналітики). Готові фрагменти коду — у звіті дослідження https://claude.ai/artifact/WxCkkSudn8F29UYrhCUbEW (розділи «Готові фрагменти», «Аналітика», «Consent Mode v2»); там же Umami Hobby = 1 сайт без команди → site ID дає клієнт. `/deploy` крок 8 після цього відсилає сюди · НОВА 2026-11-16: бібліотека vanilla-cookieconsent (MIT, без залежностей, без акаунта) + Google Consent Mode v2 (за замовчуванням denied, GA не вантажиться до згоди); посилання «налаштування cookies» у футері; при Umami банер не потрібен |
 | 29 | Оновлення landing-starter (планове) | ⬜ | НОВА 2026-11-17: раз на 1–2 місяці або перед замовленням, якщо давно не оновлювали: `pnpm up` (Next разом з @opennextjs/cloudflare), підтягнути зміни kit'а (CLAUDE.md, .claude/, scripts/), повторити перевірку збірки №21 (свіжий клон → typecheck/lint/build → cf:build + розмір Worker'а → workerd) → коміт у шаблон. Оформити як скіл або чеклист. Альтернативу «генерувати starter щоразу заново» відхилено: свіжі версії ламають несподівано (cacheComponents, typegen), код щоразу інший (повернулись би баги honeypot / Slack), дорого; шаблон + pnpm-lock = однакові перевірені версії · 2026-11-17: перший крок — `node tools/sync-starter.mjs <клон>` (№30) |
 | 30 | Синхронізація kit → landing-starter (`tools/sync-starter.mjs`) | ✅ 2026-11-17 | Скрипт у корені kit'а, нікуди не копіюється; лише вбудовані модулі Node, Windows і Linux. `node <kit>/tools/sync-starter.mjs <клон starter'а>` — звіт (+ додано / ~ змінено / - видалено) і синхронізація; `--check` — лише звіт, код виходу 1, якщо є різниця. Правила: CLAUDE.md, .gitattributes; дзеркало project/dot-claude → .claude і project/scripts/*.mjs → scripts/ (зайві файли видаляються, порожні теки теж); .claude/settings.local.json не чіпається; різниця лише в CRLF/LF — не зміна; відмова, якщо ціль без package.json або всередині kit'а; для клієнтського проєкту (package name ≠ landing-starter) — позначка в заголовку. Перевірено на справжньому клоні: синхронний стан, змінений / доданий / видалений файл, CRLF, settings.local.json, scripts, захисти. Цикл на ПК: `git pull` → скрипт → `pnpm lint; pnpm typecheck` → commit → push. Скіл /kit-sync — за потреби пізніше · 2026-11-17: ІНСТРУКЦІЯ для людини — `tools/README.md` (англ., прості слова: що синхронізується, разове налаштування на ПК, цикл з поясненням команд, --check, свіжий kit у поточне замовлення, чат-сесія, типові помилки). README kit'а (№24) має посилатися на неї, не дублювати |
 | 31 | Kit на GitHub (`landing-claude-kit`) | ✅ 2026-11-17 | Олександр: git init → push; Claude: звірено 27 файлів з диском. Чат-сесії працюють з kit'ом через GitHub (рішення «KIT НА GITHUB»). Обидва репозиторії private з 17.11 |
@@ -106,7 +106,8 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
   шаблони лендінгів (Launch UI, Velora UI, shadcn-landing-page, Mainline) — лише довідник секцій, не основа;
   next-forge — завеликий; C3 (create-cloudflare) — у перехідному стані (дефолт зміщується на vinext).
   Закрито: override радіусів shadcn (--radius-* через calc) прибрати, --radius лишити токеном; Resend/Slack/
-  Telegram/Brevo — лише fetch (lib/notify.ts, таймаут, fail-closed), без SDK (ліміт Worker'а 3 МБ на Free);
+  Telegram/Brevo — лише fetch (lib/notify.ts, таймаут, fail-closed), без SDK (ліміт Worker'а 3 МБ на Free →
+  ЗМІНЕНО 2026-11-18: ліміт тепер 64 МіБ без стиснення; правило лишається заради швидкого старту Worker'а);
   файли kit'а (CLAUDE.md, .claude/, scripts/) — всередині starter'а.
   Нові правила (в шаблон CLAUDE.md разом зі starter'ом): НЕ створювати middleware.ts / proxy.ts (OpenNext ще не
   підтримує proxy.ts; заголовки — через next.config); НЕ вмикати cacheComponents / "use cache"; іконки соцмереж —
@@ -119,7 +120,8 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
   НЕ в starter (лише при Analytics: ga4 — №28; інакше невикористана залежність у кожному проєкті). Скрипти:
   наші dev/build/prod/typecheck/format/qa:visual/qa:lh лишаються + check:size (збірка OpenNext — у CI/Cloudflare,
   не на Windows). Fail-closed SEO працює штатно: у Workers Builds окремі build-змінні для production- і
-  preview-тригерів. Free-ліміти клієнта (100k запитів/день, статика безлімітна, 3000 хв збірок) — з запасом.
+  preview-тригерів (→ ЗМІНЕНО 2026-11-18: ХИБНО — набір build-змінних один на всі гілки; живий/тестовий вирішує
+  next.config.ts, див. «ДЕПЛОЙ ЗІБРАНО»). Free-ліміти клієнта (100k запитів/день, статика безлімітна, 3000 хв збірок) — з запасом.
 - 2026-11-17 — уточнення до збірки starter'а: картинки в `pnpm dev` ПЕРЕВІРЕНО під час збірки 16.11 (тестова сторінка:
   `/_next/image` віддав AVIF потрібної ширини) — пункт «перевірити при збірці» з рішення «АНАЛІЗ ОСНОВИ» ЗАКРИТО;
   section-check / visual-check працюють як раніше.
@@ -138,7 +140,32 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
   змінні production / preview, домен, перевірка живого сайту. `/landing` у done пропонує `/deploy`. Worker і збірка
   живуть в акаунті КЛІЄНТА з першого дня (без перенесення); відкрите питання — чи можна підключити приватний
   GitHub-репозиторій Олександра до Worker'а в чужому акаунті (дослідження Fable 17.11); якщо ні — прев'ю в акаунті
-  Олександра, на здачу Worker в акаунті клієнта. Деталі — після звіту.
+  Олександра, на здачу Worker в акаунті клієнта. Деталі — після звіту. → ЗАКРИТО 2026-11-18: можна (учасник акаунта
+  підключає GitHub-акаунти/організації, до яких має доступ), але Cloudflare радить «один GitHub-акаунт → один
+  Cloudflare-акаунт» → GitHub-організація на клієнта (див. «ДЕПЛОЙ ЗІБРАНО»).
+- 2026-11-18 — ДЕПЛОЙ ЗІБРАНО (№22), основа — звіт дослідження https://claude.ai/artifact/WxCkkSudn8F29UYrhCUbEW:
+  · Репозиторій замовлення — у безкоштовній GitHub-ОРГАНІЗАЦІЇ клієнта (Use this template → Owner = організація),
+    GitHub App Cloudflare ставиться на організацію, Only select repositories. Здача коду = клієнт стає Owner
+    організації (без transfer). Альтернативу GitHub Actions + API-токен клієнта відхилено (більше налаштувань).
+  · ЖИВИЙ / ТЕСТОВИЙ вирішує збірка в next.config.ts: живий лише коли Cloudflare (WORKERS_CI=1) збирає `main`
+    (WORKERS_CI_BRANCH) І задано build-змінну PRODUCTION_URL; ключ `env` вшиває NEXT_PUBLIC_ENV і NEXT_PUBLIC_SITE_URL
+    і перекриває будь-що з дашборду; на ПК нічого не підставляє (.env.local як раніше). Причина: у Workers Builds
+    один набір build-змінних на всі гілки. PRODUCTION_URL вписується ЛИШЕ в день запуску (домен уже відкривається) —
+    до того workers.dev-прев'ю закрите від Google. Назва PRODUCTION_URL, бо SITE_URL — константа в lib/site-url.ts.
+  · Тестові збірки позначають заявки `[PREVIEW]` (lib/notify.ts) — прев'ю працюють з production-секретами.
+  · Прев'ю гілок — Version URLs (Preview command `opennextjs-cloudflare upload`), НЕ Worker Previews (бета 22.09.2026:
+    без production-секретів, self-reference веде в production).
+  · `/deploy` можна запускати одразу після scaffold (кроки 0–6: клієнт бачить прогрес за посиланням без логіну);
+    кроки 7–9 — запуск і здача. Стан — рядок `Deploy:` у шапці CLAUDE.md (not started | named | invited | connected |
+    preview | live | handed over); `/landing` щоразу показує його одним рядком.
+  · Запуск: домен (а) на Cloudflare / (б) в іншого реєстратора — зберегти MX/SPF/DKIM, змінити nameservers / (в) лише
+    workers.dev; www → корінь; PRODUCTION_URL; `workers_dev: false` на власному домені (без другої копії в Google).
+    Перевірка Google (`site:`) — через ≥ 7 днів після запуску.
+  · Здача: клієнт перевипускає API-токен збірок (створений від імені Олександра), тестовий push; Олександр виходить з
+    акаунта після вікна підтримки; клієнту — назви секретів і в чиїх акаунтах випущені.
+  · Ліміт Worker'а — 64 МіБ без стиснення на всіх планах з 04.09.2026 (перевірено в changelog Cloudflare 18.11).
+  · Fiverr: у повідомленнях клієнту — лише пошта для запрошення в Cloudflare; правила обміну контактами звірити перед
+    першим реальним замовленням.
 - 2026-11-17 — `/animate` ОБОВ'ЯЗКОВИЙ у qa (анімації продані в усіх пакетах; було «optional»); додається після
   visual-qa, не під час верстки (section-check порівнює статичні скриншоти); done перевіряє анімації.
 - 2026-11-16 — landing-starter ЗІБРАНО (№21) і перевірено в чаті: свіжий клон → typecheck/lint/build ✓; dev: сторінки,
@@ -166,6 +193,8 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
   Олександра учасником; Cloudflare підключається до репозиторію замовлення і сам збирає сайт після push
   (Workers + OpenNext; збірка на Linux у Cloudflare обходить проблеми OpenNext з Windows). Передача коду
   клієнту — за бажанням наприкінці (transfer репозиторію), Cloudflare тоді, ймовірно, перепідключити — №22.
+  → ЗМІНЕНО 2026-11-18: репозиторій замовлення — в GitHub-організації клієнта, передача = клієнт стає Owner
+  організації, перепідключення не потрібне (рішення «ДЕПЛОЙ ЗІБРАНО»).
 - 2026-11-15 — кожне правило живе в ОДНОМУ файлі; канон конвенцій — шаблон project/CLAUDE.md,
   агенти та скіли посилаються на нього.
 - 2026-11-15 — хостинг клієнтських сайтів: Netlify або Cloudflare, без Vercel; seo-setup — хостинг-агностичний
@@ -267,7 +296,7 @@ Basic $80 / Standard $130 / Premium $250, перемикачі за замовч
     локальний http-сервер як SLACK_WEBHOOK_URL у тимчасовому .env.local (видалити після); тимчасова сторінка з
     next/image + формами + іконками → скриншот 360 px Playwright'ом (у чат-середовищі Chromium з мережі не
     завантажується — є готовий у /opt/pw-browsers/chromium-*/chrome-linux*/chrome, передати як executablePath);
-    `pnpm check:size` (OpenNext + wrangler dry-run, gzip < 3 МБ); `cp .dev.vars.example .dev.vars` →
+    `pnpm check:size` (OpenNext + wrangler dry-run, Total Upload ≤ 64 МіБ); `cp .dev.vars.example .dev.vars` →
     `npx opennextjs-cloudflare preview --port 8787` → ті самі curl + `/_next/image?url=…&w=828` (AVIF через IMAGES
     binding) + `noindex` без NEXT_PUBLIC_ENV. Після — видалити тимчасові сторінки/картинки/.dev.vars і кеш `.next`
     (інакше typegen посилається на видалені сторінки).
@@ -275,10 +304,8 @@ Basic $80 / Standard $130 / Premium $250, перемикачі за замовч
     все ж треба записати щось на диск): після правок робити паузу ~5 с ПЕРЕД записом (інакше міст іноді знімає проміжну версію),
     записувати з expectedMtimeMs, після запису — паузу ~3 с, перечитати (stage) і звірити побайтово (cmp).
     Файл `.mcp.json` і папки `.claude` міст не пише — звідси `figma/mcp.json` і `dot-claude`.
-- ⏳ НЕ ЗАБУТИ — Cloudflare + GitHub: Worker і збірка живуть в акаунті КЛІЄНТА, код — у ПРИВАТНОМУ репозиторії на
-  GitHub Олександра. Не перевірено, чи Cloudflare дозволяє підключити приватний репозиторій до Worker'а в чужому
-  акаунті, де Олександр лише учасник (досліджує Fable, 17.11). Якщо НЕ можна — прев'ю під час верстки в акаунті
-  Олександра, на здачу Worker в акаунті клієнта (через transfer репозиторію клієнту або окремий доступ). Вирішити в №22 `/deploy`.
+- ✅ ЗАКРИТО 2026-11-18 (було ⏳ «приватний репозиторій Олександра → Worker в акаунті клієнта?»): репозиторій — у
+  GitHub-організації клієнта, див. рішення «ДЕПЛОЙ ЗІБРАНО».
 - ⏰ ~травень 2027: переглянути vinext (Cloudflare, Next.js на Vite) — 1.0 вийшов у вересні 2026, поки
   експериментальний; якщо дозріє, міграція з OpenNext = заміна скриптів збірки, код сторінок не змінюється.
 - `.gitkeep` у корені — тимчасова заглушка від створення папки, можна видалити.
