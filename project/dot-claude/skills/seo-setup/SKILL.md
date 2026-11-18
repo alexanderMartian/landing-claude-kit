@@ -1,6 +1,6 @@
 ---
 name: seo-setup
-description: Adds SEO to a Next.js (App Router, Next 16) landing page in one of two modes driven by the SEO switch in CLAUDE.md — hygiene (title, description, favicon, lang, preview-blocking robots) or full (everything plus OpenGraph/Twitter via the opengraph-image file convention, sitemap, canonical, JSON-LD for a local business, keyword phrases woven into metadata and — via /client-copy — visible copy, NAP consistency with Google Business Profile, Search Console). Hosting-agnostic: explicit NEXT_PUBLIC_SITE_URL + NEXT_PUBLIC_ENV, fail-closed indexing. Use when the user runs /seo-setup or /landing suggests it in the qa phase.
+description: Adds SEO to a Next.js (App Router, Next 16) landing page in one of two modes driven by the SEO switch in CLAUDE.md — hygiene (title, description, favicon, lang, preview-blocking robots) or full (everything plus OpenGraph/Twitter via the opengraph-image file convention, sitemap, canonical, JSON-LD for a local business, keyword phrases woven into metadata and — via /client-copy — visible copy, NAP consistency with Google Business Profile, Search Console). Live vs test is decided by the build (next.config.ts: Cloudflare + main + PRODUCTION_URL), fail-closed indexing. Use when the user runs /seo-setup or /landing suggests it in the qa phase.
 ---
 
 # SEO setup — two modes by the SEO switch
@@ -23,20 +23,22 @@ description: Adds SEO to a Next.js (App Router, Next 16) landing page in one of 
 - Before starting, read the Next.js docs bundled in `node_modules/next/dist/docs/` for Metadata,
   `opengraph-image`, `icon`, `sitemap`, `robots`, `viewport` — follow them where this file differs.
 
-## Step 1 [H] — one site URL, hosting-agnostic (`lib/site-url.ts`)
+## Step 1 [H] — one site URL (`lib/site-url.ts`, already in the starter — check, don't rewrite)
+It must read exactly like this (an older project with `??` or other comments → bring it in line):
 ```ts
-// The production URL is set explicitly — no hosting-specific env vars.
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+// Site address for SEO (canonical, sitemap, OpenGraph). On Cloudflare next.config.ts fills NEXT_PUBLIC_SITE_URL
+// from PRODUCTION_URL on the live build only; test builds get "" — so `||` (not `??`): empty → localhost placeholder.
+export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
-// Fail-closed: the site is indexable ONLY where NEXT_PUBLIC_ENV=production is set
-// (one env var, set in the host's production environment — Netlify/Cloudflare steps
-// live in the deploy profile). Previews and local builds stay out of Google.
+// Fail-closed: indexable ONLY on the live build (Cloudflare + main + PRODUCTION_URL, see next.config.ts).
+// Your PC, test branches and workers.dev before launch stay out of Google.
 export const IS_PRODUCTION = process.env.NEXT_PUBLIC_ENV === "production";
 ```
-Add to `.env.example` (commented, with examples): `NEXT_PUBLIC_SITE_URL=` and
-`NEXT_PUBLIC_ENV=` with the note "set NEXT_PUBLIC_ENV=production only in the host's production
-environment". Use `SITE_URL` everywhere below — never hard-code the domain. The worst failure of
-this scheme is "site not indexed until the var is set", never "previews indexed forever".
+Live vs test is decided once per build in `next.config.ts` (the `env` block) — the user's only
+action is typing `PRODUCTION_URL` on launch day (`/deploy` step 7). Never add a "set
+NEXT_PUBLIC_ENV=production" instruction anywhere; `.env.example` already explains all three names.
+Use `SITE_URL` everywhere below — never hard-code the domain. The worst failure of this scheme is
+"site not indexed until `PRODUCTION_URL` is set", never "previews indexed forever".
 
 ## Step 2 [H] — metadata in `app/layout.tsx`
 Keep the existing layout JSX. Hygiene mode adds:

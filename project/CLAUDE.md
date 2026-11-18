@@ -27,7 +27,8 @@ Package: <Basic | Standard | Premium | custom | portfolio>. Live URL: <https://.
 - Form: <resend | slack | telegram | other: ...>
 - Messenger: <whatsapp: +380... | telegram: @name | phone: +380... | no>   <!-- floating chat/call button -->
 - Hosting: cloudflare   <!-- always: the client's own Cloudflare account, built from this repo by Cloudflare -->
-- Repo: <https://github.com/alexanderMartian/<project>>   <!-- created with "Use this template" from https://github.com/alexanderMartian/landing-starter -->
+- Repo: <https://github.com/<client-org>/<project>>   <!-- in the client's own GitHub organization, never a personal account; created with "Use this template" from https://github.com/alexanderMartian/landing-starter -->
+- Deploy: not started   <!-- not started | named | invited | connected | preview | live | handed over — set by /deploy; can start right after scaffold -->
 
 - Phase: intake   <!-- intake | scaffold | build | qa | done -->
 - Tokens: ⬜   <!-- ✅ when colors, fonts, type scale and spacing are in app/globals.css -->
@@ -60,7 +61,7 @@ GSAP only if the client asked for it. Sanity CMS only when `CMS: sanity` (not im
 - `node scripts/spec-from-html.mjs design/reference.html [--section <id>] [--force]` — line B only: measure the annotated reference → `design/page.json`, `*.spec.json`, `*.png`
 - `node scripts/design-compare.mjs [--offsets | --measure "<text>" | --shots [--section <id>]]` — manual measuring helpers (beacons from specs, text positions, side-by-side shots)
 - shadcn component: `pnpm dlx shadcn@latest add <name>` (style `new-york`, see `components.json`)
-- `pnpm check:size` — OpenNext build for Cloudflare + Worker size (free plan limit: 3 MB gzip). Linux/CI only — on Windows Cloudflare builds it for you after push; don't run it locally
+- `pnpm check:size` — OpenNext build for Cloudflare + Worker size (limit since 2026-09-04: 64 MiB uncompressed on every plan — "Total Upload" in the output; gzip is shown for reference only). Linux/CI only — on Windows Cloudflare builds it for you after push; don't run it locally
 
 ## Structure
 - `app/` — routes; `app/layout.tsx` holds fonts, metadata defaults, JSON-LD, `<MessengerButton />`
@@ -71,7 +72,7 @@ GSAP only if the client asked for it. Sanity CMS only when `CMS: sanity` (not im
 - `components/sections/` — one file per landing section (Hero, Services, Pricing, FAQ, Contact…)
 - `content/site.ts` — ALL texts, links, prices, contacts, and the `business` object (name, address, phone, hours — footer and JSON-LD are both built from it). Components never hardcode copy.
 - `lib/` — `utils.ts` (cn), `schemas.ts` (Zod schemas shared by client and server), `site-url.ts` (SITE_URL + IS_PRODUCTION), `notify.ts` (server-only delivery to Resend / Slack / Telegram / Brevo with plain `fetch`)
-- `wrangler.jsonc` (Worker name, IMAGES binding — the name and its self-reference are set by `/deploy`), `open-next.config.ts` (adapter, kept empty), `public/_headers` (cache for static files)
+- `wrangler.jsonc` (Worker name, IMAGES binding — the name and its self-reference are set by `/deploy`; `workers_dev` / `preview_urls` / `keep_vars` explained in its comments), `.node-version` (Node for Cloudflare builds), `open-next.config.ts` (adapter, kept empty), `public/_headers` (cache for static files)
 - `public/` — images, favicons (`public/images/<section-id>/` — per-section assets)
 - `design/` — design references, two shapes by `Design source:`.
   Line A (figma), written by `figma-import`: `page.json` (section positions and gaps), per section `<id>.png` + `<id>.spec.json`.
@@ -88,12 +89,12 @@ GSAP only if the client asked for it. Sanity CMS only when `CMS: sanity` (not im
 - Fonts: `next/font`, families as in the design, `display: "swap"`. An extra family gets its own token/utility; never swap `--font-sans` for one section.
 - Animations: added at the end with `/animate` — CSS first (tokens in `globals.css`, `data-reveal` + one `RevealObserver`, hover via Tailwind classes), the Motion library only for what CSS can't do (exit, layout, drag); rich effects only when `Animations: rich`. Never animate the first screen on load; only transform/opacity; everything respects `prefers-reduced-motion`. Don't add animations while building sections.
 - Forms: one Zod schema in `lib/schemas.ts` → `zodResolver` on the client AND `safeParse` in the route handler. Add a honeypot field (validated loosely — the route answers a filled honeypot with a fake success). Return `{ ok: boolean, error?: string }`.
-- Server code calls external services with plain `fetch` (see `lib/notify.ts`), never their SDKs — the Worker must stay far below Cloudflare's 3 MB free-plan limit. Visitor input goes out as plain text only (Slack: escape `& < >`).
+- Server code calls external services with plain `fetch` (see `lib/notify.ts`), never their SDKs — a small Worker starts fast (Cloudflare allows 1 s of startup CPU). Visitor input goes out as plain text only (Slack: escape `& < >`).
 - Security headers and the CSP live in `next.config.ts`; the CSP is a list with a comment per line — add a service's domain as its own commented line, never rewrite the list. `'unsafe-eval'` stays dev-only.
 - Social icons: `<SocialIcons />` / `<BrandIcon />` with brand SVGs from Simple Icons (CC0). Lucide has no brand logos — use it only for generic UI icons.
 - `next` stays ≥ 16.2.3 and is updated together with `@opennextjs/cloudflare` (the adapter supports specific Next versions).
-- Secrets only in env vars: `FORM_PROVIDER`, `RESEND_API_KEY`, `SLACK_WEBHOOK_URL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `CONTACT_FROM_EMAIL`, `CONTACT_TO_EMAIL`, newsletter keys (`BREVO_API_KEY`, `BREVO_LIST_ID`). Never `NEXT_PUBLIC_` for secrets. Keep `.env.example` updated (it also lists the public values `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_ENV` and, when used, `NEXT_PUBLIC_UMAMI_WEBSITE_ID` / `NEXT_PUBLIC_GA_ID`).
-- SEO: scope depends on the `SEO:` switch — `/seo-setup` does `hygiene` or `full`. The domain lives only in `lib/site-url.ts`: `NEXT_PUBLIC_SITE_URL` is explicit, `NEXT_PUBLIC_ENV=production` is set only in the host's production environment, so indexing is fail-closed. Exactly one `<h1>` per page; `<html lang>` set.
+- Secrets only in env vars: `FORM_PROVIDER`, `RESEND_API_KEY`, `SLACK_WEBHOOK_URL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `CONTACT_FROM_EMAIL`, `CONTACT_TO_EMAIL`, newsletter keys (`BREVO_API_KEY`, `BREVO_LIST_ID`). Never `NEXT_PUBLIC_` for secrets. Keep `.env.example` updated (it also lists `PRODUCTION_URL` — a Cloudflare build variable set only on launch day — and the public values `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_ENV` and, when used, `NEXT_PUBLIC_UMAMI_WEBSITE_ID` / `NEXT_PUBLIC_GA_ID`).
+- SEO: scope depends on the `SEO:` switch — `/seo-setup` does `hygiene` or `full`. The domain lives only in `lib/site-url.ts` (`SITE_URL`, `IS_PRODUCTION`). Live vs test is decided by the build in `next.config.ts`: live only when Cloudflare builds `main` AND `PRODUCTION_URL` is set (typed on launch day, `/deploy` step 7); everything else is test (noindex, `[PREVIEW]` leads) — fail-closed. Never type `NEXT_PUBLIC_ENV` / `NEXT_PUBLIC_SITE_URL` in the Cloudflare dashboard. Exactly one `<h1>` per page; `<html lang>` set.
 - Accessibility: semantic tags (`header`, `main`, `section` with headings, `footer`), labels on all inputs, visible focus, links for navigation / buttons for actions, alt text on meaningful images (`alt=""` on decorative).
 - TypeScript strict: no `any`, no unnecessary `!`.
 - Never invent testimonials, reviews, client logos, stats or awards. Design copy (Lorem ipsum included) is rendered verbatim; fake copy is marked with a `// PLACEHOLDER: ...` comment above the field in `content/site.ts` — never inside the rendered text or `alt`. `alt` describes the image.

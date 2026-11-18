@@ -6,7 +6,9 @@ description: Orchestrator for a client landing project. Runs the intake question
 # /landing — orchestrator v2
 
 1. Read `## Project status` at the top of `CLAUDE.md`. If the block is missing or still has `<...>`
-   placeholders, the project is in `intake`. Otherwise act by the `Phase:` line.
+   placeholders, the project is in `intake`. Otherwise act by the `Phase:` line. If `Deploy:` is past
+   `not started` and not yet `handed over`, add one line to the report with its state and what it waits
+   for, e.g. `Deploy: invited — waiting for the client's invite; run /deploy when the email arrives`.
 2. Do one step, then report in 2–3 lines (Ukrainian) and stop.
 3. Always end with one line: `Next: <exact command or skill>`.
 
@@ -69,7 +71,9 @@ missing) and set `Phase: scaffold`. Rules for the answers:
 ## Phase: scaffold
 
 The project is a repo created from the `landing-starter` template —
-https://github.com/alexanderMartian/landing-starter, button "Use this template" (README there). Common checks:
+https://github.com/alexanderMartian/landing-starter, button "Use this template" (README there), Owner =
+the client's own GitHub organization — never the personal account (Cloudflare advises one GitHub account
+per Cloudflare account; `/deploy` step 1 checks it). Common checks:
 `package.json` with the `qa:*` scripts, `.claude/`, `scripts/`, `wrangler.jsonc` and `.gitignore` with
 `.qa/` and `design/*.png` exist; `node_modules` is installed. A project NOT made from the starter → say
 so, give the template link above, and stop: copying the kit by hand is not supported in v2.
@@ -95,7 +99,9 @@ Then by `Design source:`
   missing, tell the user to export the approved Claude Design page as HTML to
   `design/reference.html` — never design or invent it yourself.
 
-Tell the user only the missing items. When all pass → set `Phase: build`.
+Tell the user only the missing items. When all pass → set `Phase: build`, and offer once:
+`/deploy` (steps 0–6) can run now, in parallel with the build, so the client watches a preview link
+while sections are made — optional, the launch itself waits for `Phase: done`.
 
 ## Phase: build
 
@@ -128,14 +134,14 @@ issues → set `Phase: done`.
 
 ## Phase: done
 
-First deploy: suggest `/deploy` — it owns everything about Cloudflare (Worker name, the client's
-account, Git connection, production / preview variables, domain, checking the live site). If the
-skill is not in `.claude/skills/` yet, say it is not installed in this kit version.
+Launch: `/deploy` steps 7–9 (steps 0–6 may already be done during the build) — it owns everything
+about Cloudflare (the client's account, Git connection, secrets, domain, `PRODUCTION_URL`, live-site
+checks, the Google index check and the handover).
 
 Handover checklist — always: `PLACEHOLDER` comments resolved (grep the repo) and no lorem ipsum
 left; scroll animations in place (`/animate` done, reduced-motion respected); lead form tested on
 production; the messenger button opens the real chat / number (if there is one); Privacy Policy and
-404 pages in place; `/deploy` finished — live on the client's Cloudflare account with HTTPS;
+404 pages in place; `Deploy: live` (or `handed over`) — live on the client's Cloudflare account with HTTPS;
 Lighthouse ≥ 90 mobile. Then by switch:
 - `Newsletter: brevo` → signup tested on production AND the welcome email (autoresponder in the Brevo
   dashboard) arrives.

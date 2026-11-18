@@ -27,7 +27,7 @@ bullet), the `Package:` line (only to spot `portfolio`) and the `## Decisions` s
 3. Static checks with Grep/Read/Glob (read only the files named here):
    - [all] `app/layout.tsx`: `title` + `description` set, `<html lang=...>`, fonts from `next/font`. (Analytics is not checked — the provider is not chosen in the kit yet.)
    - [full] `app/layout.tsx`: `metadataBase`, title template, `openGraph`.
-   - [all] `app/robots.ts` exists and blocks indexing outside production — it must use `IS_PRODUCTION` from `lib/site-url.ts`, which reads the explicit `NEXT_PUBLIC_ENV` env var (`production` only in the host's production environment; fail-closed — no hosting-specific env vars like `VERCEL_ENV`).
+   - [all] `app/robots.ts` exists and blocks indexing outside production — it must use `IS_PRODUCTION` from `lib/site-url.ts`, whose live/test flag is decided by the build in `next.config.ts` (live only when Cloudflare builds `main` and `PRODUCTION_URL` is set; fail-closed — a local audit build is always test, so a `noindex` here is expected, not a finding).
    - [all] `app/icon.*` + `app/apple-icon.*` exist, and the default create-next-app `app/favicon.ico` is replaced.
    - [full] `app/sitemap.ts` and `app/opengraph-image.*` (file convention, as `/seo-setup` makes them) — exist?
    - [full] `lib/site-url.ts`: the domain is not hard-coded elsewhere (Grep for `https://` in `app/`).

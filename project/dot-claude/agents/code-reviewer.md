@@ -126,8 +126,10 @@ Allowed commands: `git status`, `git diff`, `git log`, `git ls-files`, `git bran
 
 **Repo & launch readiness**
 - `design/*.png` and `.qa/` not tracked; no large binaries (`git ls-files` + sizes; images > 500 KB in `public/`).
-- Node version pinned (`"engines": { "node": … }` in `package.json` or `.nvmrc`), matching the Node version of the Cloudflare
-  build image (see the kit's Cloudflare deploy profile).
+- Node version pinned for Cloudflare: `.node-version` in the repo root (the build image reads it, not `engines`), and it
+  satisfies `engines.node` in `package.json`; `packageManager` pins an exact pnpm 10 version (the image defaults to pnpm 9).
+- Live/test: `next.config.ts` still has the `env` block (live only on Cloudflare + `main` + `PRODUCTION_URL`), and nothing
+  sets `NEXT_PUBLIC_ENV` elsewhere.
 - Asset licensing: photos/fonts from a Figma Community template or downloaded by `html-import` from a remote URL —
   confirm commercial use for a client project (not an issue for a portfolio).
 
