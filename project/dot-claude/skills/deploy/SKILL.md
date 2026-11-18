@@ -1,6 +1,6 @@
 ---
 name: deploy
-description: Guides a client landing from its GitHub repo to a live site on the CLIENT'S own Cloudflare account (Workers + OpenNext, built by Workers Builds on every push) and through the handover — Worker name, the client's invite, Git connection, secrets, a preview link for the client, go-live (domain, SITE_URL, workers.dev off), live-site checks, the Google index check and the build-token handover. Tracks progress in the `Deploy:` line of CLAUDE.md so it can resume after days of waiting. Available any time after scaffold. Use when the user runs /deploy or /landing points to it.
+description: Guides a client landing from its GitHub repo to a live site on the CLIENT'S own Cloudflare account (Workers + OpenNext, built by Workers Builds on every push) and through the handover — Worker name, the client's invite, Git connection, secrets, a preview link for the client, go-live (domain, PRODUCTION_URL, workers.dev off), live-site checks, the Google index check and the build-token handover. Tracks progress in the `Deploy:` line of CLAUDE.md so it can resume after days of waiting. Available any time after scaffold. Use when the user runs /deploy or /landing points to it.
 ---
 
 # Deploy to the client's Cloudflare account
@@ -32,11 +32,13 @@ description: Guides a client landing from its GitHub repo to a live site on the 
 ## Rules that never bend
 - **Production is decided by the build, not by a dashboard variable.** `next.config.ts` sets
   `NEXT_PUBLIC_ENV=production` only when ALL three hold: built by Cloudflare (`WORKERS_CI=1`), branch
-  `main` (`WORKERS_CI_BRANCH`), and the build variable `SITE_URL` is set. Everything else is test mode:
-  `robots.txt` disallows indexing and form notifications start with `[PREVIEW]`.
-- So: **never set `SITE_URL` before go-live (step 7)**, and never set `NEXT_PUBLIC_ENV` or
+  `main` (`WORKERS_CI_BRANCH`), and the build variable `PRODUCTION_URL` is set. Everything else is test
+  mode: pages say `noindex` and form notifications start with `[PREVIEW]`.
+- So: **never set `PRODUCTION_URL` before go-live (step 7)**, and never set `NEXT_PUBLIC_ENV` or
   `NEXT_PUBLIC_SITE_URL` in the dashboard — Workers Builds has ONE set of build variables for all
-  branches, so a dashboard value would turn previews into production.
+  branches, so a dashboard value would turn previews into production (`next.config.ts` overrides
+  both on Cloudflare anyway). Not to be confused with `SITE_URL` — the ready address constant in
+  `lib/site-url.ts` that the code uses.
 - Previews are **Version URLs** (`opennextjs-cloudflare upload`). Never Worker Previews
   (`wrangler preview`, beta): they get no production secrets, and the Worker's self-reference binding
   points from a preview into production.
@@ -108,7 +110,7 @@ deploys). List ONLY what the switches need:
 - `Newsletter: brevo` → `BREVO_API_KEY`, `BREVO_LIST_ID`.
 Build variables (Settings → Build → Build variables and secrets; baked into the code at build time,
 a change needs a new build): `NEXT_PUBLIC_UMAMI_WEBSITE_ID` when `Analytics: umami`,
-`NEXT_PUBLIC_GA_ID` when `Analytics: ga4`. NOT `SITE_URL` yet. Ask in which account each key was
+`NEXT_PUBLIC_GA_ID` when `Analytics: ga4`. NOT `PRODUCTION_URL` yet. Ask in which account each key was
 issued (the client's Resend, Oleksandr's bot…) and write ONE line per key into `## Decisions`:
 name + service + whose account — no values. Push any commit (or retry the build) so the build picks
 up the variables.
@@ -116,7 +118,9 @@ up the variables.
 ## Step 6 — preview for the client → `preview`
 The address is `https://<name>.<client-subdomain>.workers.dev` (Workers & Pages → the Worker →
 Domains). Check it yourself: `curl -s <address>/robots.txt` (downloads the file and prints it) must
-say `Disallow: /`. Then give the user the preview message from `references/client-messages.md`:
+say `Disallow: /`; before `/seo-setup` has run there is no robots.txt (404) — then check the page
+tag instead: `curl -s <address> | grep -o '<meta name="robots"[^>]*>'` (downloads the page and
+prints only that tag) must say `noindex`. Then give the user the preview message from `references/client-messages.md`:
 the link opens without login, updates 2–4 minutes after every push, test form submissions arrive
 marked `[PREVIEW]`, and Oleksandr will say when sections are worth a look. Branch previews (pushes to
 a branch other than `main`) get their own Version URL, shown in the build log and in the Worker's
@@ -138,8 +142,8 @@ don't launch it. Then the address, by what the client answered in step 3:
   but it doesn't sell every zone — check before recommending.
 - `www`: one canonical host. Redirect `www` → root (Rules → Redirect Rules, the www-to-root
   template; it needs a proxied DNS record for `www` — follow the current Cloudflare docs).
-Then, in this order: build variable `SITE_URL=https://example.com` (exact origin, no trailing
-slash) → for (a)/(b) set `"workers_dev": false` in `wrangler.jsonc` (removes the second copy of the
+Then, in this order: build variable `PRODUCTION_URL=https://example.com` (exact origin, no trailing
+slash; Settings → Build → Build variables) → for (a)/(b) set `"workers_dev": false` in `wrangler.jsonc` (removes the second copy of the
 site on workers.dev; `preview_urls` stays true so branch previews keep working) → commit
 `chore(deploy): go live`, push. For (c) there is nothing to change — push an empty commit
 (`git commit --allow-empty -m "chore(deploy): go live"`, a commit with no file changes that only

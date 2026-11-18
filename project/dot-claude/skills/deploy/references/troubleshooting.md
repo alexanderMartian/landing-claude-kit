@@ -45,7 +45,7 @@ fix — never guess a cause that isn't in the log. Fixes point to the steps of `
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Live site's `robots.txt` says `Disallow` | `SITE_URL` not set, or Branch control isn't `main` — the build thinks it is a test | Set `SITE_URL` (step 7), check Branch control, rebuild |
+| Live site's `robots.txt` says `Disallow` (or its pages say `noindex`) | `PRODUCTION_URL` not set, or Branch control isn't `main` — the build thinks it is a test | Set `PRODUCTION_URL` (step 7), check Branch control, rebuild |
 | Leads from the live site arrive with `[PREVIEW]` | Same cause | Same fix |
 | A workers.dev address shows up in Google | `workers_dev` wasn't turned off after go-live, or it was indexed before that | `"workers_dev": false` → push; then wait for Google to recrawl (weeks). `SEO: full` → canonical already points at the domain |
 | Step 0 stopped: "starter deploy setup missing" | The project was made from an older starter | Copy the missing pieces from the current landing-starter (step 0) |
