@@ -11,7 +11,8 @@ label, an accessible name), list it for a separate task. Reply to the user in Uk
 ## Step 0 — context and mode
 - Read `CLAUDE.md` (Business, Package, site language, Live URL), the whole `content/site.ts`, the metadata in
   `app/layout.tsx` (title/description from `/seo-setup`) and, if present, `design/*.spec.json` → `texts`
-  (the design copy — the length reference).
+  (the design copy — the length reference) plus `design/<W>/*.spec.json` → `texts` for extra artboards (mobile /
+  tablet — their line breaks are the budget at that width).
 - Decide the **mode** and say it in one line:
   - **Real client** — only facts from the client or the brief. Missing fact → keep the field, put a
     `// PLACEHOLDER: what to ask the client` comment above it and add the question to the report.
@@ -24,8 +25,9 @@ label, an accessible name), list it for a separate task. Reply to the user in Uk
 
 ## Step 1 — inventory with length budgets
 List every field you will write, grouped by section: current text, and its **budget**:
-- Default budget = design text length ±20 %. Headlines: the same number of lines as the design at 1920 and no more
-  than one extra line at 360. Buttons: ≤ the design length + 4 characters.
+- Default budget = design text length ±20 %. Headlines: the same number of lines as the design at every artboard
+  width (`design/` and each `design/<W>/`); without a mobile artboard, no more than one extra line at 360. Buttons:
+  ≤ the design length + 4 characters.
 - Repeated items (menu cards, testimonials, features): current count → requested count. Extra items follow the shape
   of the existing ones (same fields, same budgets); images may repeat if the user says so.
 
@@ -59,7 +61,8 @@ Wait for "ok" or edits. Nothing is written before that.
 - Remove `// PLACEHOLDER: lorem …` comments that are now resolved; keep the ones that still need real facts.
 - Placeholder text never goes into rendered strings or `alt` — only `// PLACEHOLDER:` comments above the field.
 - **Mark the spec of every section whose rendered copy changed**: add `"copyUpdated": true` at the top level of
-  `design/<id>.spec.json` (next to `"section"`). From then on `section-check` skips that section's text map and
+  `design/<id>.spec.json` (next to `"section"`) — the primary spec only: the mark covers the section's extra artboards
+  in `design/<W>/` too, never mark those files. From then on `section-check` skips that section's text map and
   reports a large pixel diff as info — the design is no longer the truth for its words, while geometry and layout
   rules stay fully checked. Never mark a section this run didn't touch. (This is the one sanctioned spec edit
   outside figma-import's principle 6.)
@@ -71,6 +74,6 @@ Wait for "ok" or edits. Nothing is written before that.
 - With the dev server running (the user starts it): `node scripts/section-check.mjs --page` and
   `node scripts/visual-check.mjs`. Thanks to the `copyUpdated` mark from step 4 the text map is skipped and a higher
   pixel diff is reported as info, not an issue — the checks stay green and honest. Judge layout: no overflow, no
-  extra lines beyond the budget at 360 and 1920, sections keep their positions.
+  extra lines beyond the budget at 360 and at every artboard width, sections keep their positions.
 - Report in Ukrainian: what each block now says and why, what was left as PLACEHOLDER (questions for the client),
   and the component changes for the next task. Don't commit.
