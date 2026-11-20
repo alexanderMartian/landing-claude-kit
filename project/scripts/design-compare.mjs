@@ -11,6 +11,9 @@
 //
 // Marks for --offsets come from design/page.json + design/*.spec.json (written by figma-import or
 // spec-from-html) — nothing is hard-coded per project. Default width = page.json pageWidth.
+// Several artboards: --width <W> takes the marks of the artboard checked at that width — design/ for the primary
+// width, design/<W>/ for an extra artboard. --offsets at a width without an artboard stops (the spec numbers
+// belong to one width only); --measure and --shots need no spec and run at any width.
 // The reference (line B: the HTML the design was approved as; convention: design/reference.html) is served
 // over a one-shot local server. Without a reference file (line A) --measure and --shots run on the live
 // page only and say so; --offsets never needs it — the spec IS the reference numbers.
@@ -34,19 +37,33 @@ const liveBase = flag("live") ?? "http://localhost:3000";
 const liveUrl = new URL(flag("path") ?? "/", liveBase).toString();
 const hasRef = existsSync(refPath);
 
-// ---------- spec files ----------
-let pageMap = null;
-if (existsSync(join("design", "page.json"))) {
-  try { pageMap = JSON.parse(readFileSync(join("design", "page.json"), "utf8")); } catch { /* reported below */ }
-}
-const width = Number(flag("width")) || Number(pageMap?.pageWidth) || 1920;
+// ---------- spec files (primary artboard in design/, extra artboards in design/<W>/) ----------
+const readMap = (dir) => {
+  try { return JSON.parse(readFileSync(join(dir, "page.json"), "utf8")); } catch { return null; }
+};
+const primaryMap = existsSync(join("design", "page.json")) ? readMap("design") : null;
+const primaryWidth = Number(primaryMap?.pageWidth) || 1920;
+const width = Number(flag("width")) || primaryWidth;
+const extraWidths = existsSync("design")
+  ? readdirSync("design", { withFileTypes: true })
+      .filter((d) => d.isDirectory() && /^\d+$/.test(d.name) && existsSync(join("design", d.name, "page.json")))
+      .map((d) => Number(d.name))
+      .sort((a, b) => b - a)
+  : [];
+const specDir = width === primaryWidth ? "design" : extraWidths.includes(width) ? join("design", String(width)) : null;
+const pageMap = specDir === "design" ? primaryMap : specDir ? readMap(specDir) : null;
 const specs = {};
-if (existsSync("design"))
-  for (const f of readdirSync("design").filter((f) => f.endsWith(".spec.json"))) {
-    try { specs[basename(f, ".spec.json")] = JSON.parse(readFileSync(join("design", f), "utf8")); } catch { /* skip broken */ }
+if (specDir)
+  for (const f of readdirSync(specDir).filter((f) => f.endsWith(".spec.json"))) {
+    try { specs[basename(f, ".spec.json")] = JSON.parse(readFileSync(join(specDir, f), "utf8")); } catch { /* skip broken */ }
   }
+if (doOffsets && primaryMap && !specDir) {
+  const list = [`${primaryWidth} (design/)`, ...extraWidths.filter((w) => w !== primaryWidth).map((w) => `${w} (design/${w}/)`)];
+  console.log(`NO SPEC AT ${width}px: --offsets needs an artboard width — artboards are ${list.join(", ")}`);
+  process.exit(2);
+}
 if (doOffsets && (!pageMap || !Object.keys(specs).length)) {
-  console.log("NO SPEC DATA: --offsets needs design/page.json and design/*.spec.json (figma-import or spec-from-html writes them)");
+  console.log(`NO SPEC DATA: --offsets needs ${specDir ?? "design"}/page.json and ${specDir ?? "design"}/*.spec.json (figma-import or spec-from-html writes them)`);
   process.exit(2);
 }
 
@@ -160,7 +177,7 @@ if (doOffsets) {
       return Math.round(top + scrollY);
     });
   }, rows);
-  console.log(`OFFSETS @ ${width}px — spec vs ${liveUrl}`);
+  console.log(`OFFSETS @ ${width}px — ${specDir}/ vs ${liveUrl}`);
   let issues = 0;
   rows.forEach((row, i) => {
     const l = live[i];
