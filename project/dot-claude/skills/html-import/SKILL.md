@@ -47,6 +47,10 @@ rules, verification discipline).
 1. **Backup first:** copy `design/reference.html` → `design/reference.orig.html`. The backup is
    never edited again; it is the proof of what Claude Design delivered.
 2. Read the reference once, whole. Identify the top-level sections (header, hero, …, footer).
+   A **bundled export** (`<script type="__bundler/template">`) is mostly embedded fonts and scripts
+   (Nudge AI: 337 KB, the template 82 KB) — read only the template part: find its line range
+   (`grep -n '<script type="__bundler/template">'` — the content starts on the next line and ends at
+   the following `</script>`) and read that range, never the whole file.
 3. **Annotate — attributes only, nothing else:**
    - each section element gets `id="<kebab-id>"` (`section[id]`, `header[id]`, `footer[id]` — the
      selectors `spec-from-html.mjs` scans for);
@@ -144,6 +148,15 @@ Tokens sections still apply where they are not Figma-specific, plus
   coordinates: flex/grid + gap + padding; `max-w-*`; tokens only (no raw hex). Images:
   `next/image` with real `sizes`; `preload` only on the hero (LCP) image. Menus, accordions,
   dialogs → shadcn components.
+- **Two traps of HTML references** (each cost a full iteration on Nudge AI):
+  - **Box sizing.** A reference without a `box-sizing` reset sizes boxes as content-box (`width` +
+    padding + border); Tailwind is border-box. Take outer sizes from the spec / `design-compare
+    --measure`, never from the CSS `width` / `height` (Nudge AI: icon `40px` + 1 px border = 42 px
+    outer → `size-[42px]`, not `size-10`).
+  - **Line height.** A reference without a base `line-height` renders text at `normal` (≈ 1.2–1.3);
+    Tailwind sets 1.5 on the whole page. An element whose CSS has no `line-height` gets
+    `leading-[normal]` (Nudge AI: the 13 px "Features" eyebrow was 3 px taller and moved everything
+    below it).
 
 ## 6. Verify the measured widths (loop, max 3 iterations for all of them together)
 1. `node scripts/section-check.mjs <id> --widths <design width>` — with extra widths list every
