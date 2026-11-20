@@ -1,6 +1,6 @@
 ---
 name: html-import
-description: Builds one landing section at a time from an HTML reference page (design/reference.html, exported from Claude Design) — line B of the kit. Annotates the reference with section ids and data-spec marks, generates the page map and per-section specs with scripts/spec-from-html.mjs, plans responsive behaviour from patterns, codes the section mobile-first for 360–2560 px, verifies the design width by numbers and pixel diff, other widths by layout rules and the whole page by section positions, then commits. Use when the user runs /html-import, asks to build a section from an HTML reference, or /landing routes to the build phase on the claude-design line.
+description: Builds one landing section at a time from an HTML reference page (design/reference.html, exported from Claude Design) — line B of the kit. Annotates the reference with section ids and data-spec marks, probes whether it is adaptive, generates the page map and per-section specs with scripts/spec-from-html.mjs at the design width and every confirmed extra width, plans responsive behaviour from the measured widths and patterns, codes the section mobile-first for 360–2560 px, verifies every measured width by numbers and pixel diff, other widths by layout rules and the whole page by section positions, then commits. Use when the user runs /html-import, asks to build a section from an HTML reference, or /landing routes to the build phase on the claude-design line.
 ---
 
 # HTML import — one section per run
@@ -10,9 +10,12 @@ source differs. Where this file is silent, `figma-import` rules apply (responsiv
 rules, verification discipline).
 
 ## Principles
-1. **The reference is the truth only at its design width** (usually 1920). Every other width
-   follows `.claude/skills/_shared/references/responsive-patterns.md` and
-   `.claude/skills/_shared/references/breakpoints.md`, not guesses.
+1. **The reference is the truth only at the widths it was measured at** — its design width (the
+   primary artboard, `design/`) and, when it is adaptive, every extra width the user confirmed after
+   `--probe` (extra artboards, `design/<W>/`). Every other width follows
+   `.claude/skills/_shared/references/responsive-patterns.md` and
+   `.claude/skills/_shared/references/breakpoints.md` (→ Line B: the reference's `@media` boundaries
+   are our breakpoints), not guesses.
 2. **Numbers over eyes.** Spec mismatches from `scripts/section-check.mjs` are fixed first; images
    are a final check for what numbers can't catch.
 3. **The spec is generated, never hand-written.** `scripts/spec-from-html.mjs` is the only writer
@@ -55,24 +58,47 @@ rules, verification discipline).
      exist. If sections are plain `<div>`s and CSS has no tag selectors (`div`, `section`,
      `body >` …), renaming the wrapper tag `div` → `section` is allowed; if CSS targets tags, stop
      and ask.
-   - **Verify the annotation:** `diff design/reference.orig.html design/reference.html` — every
-     changed line may differ only by an inserted `id="…"` or `data-spec="…"`. Any other diff =
-     revert and redo.
-4. `node scripts/spec-from-html.mjs design/reference.html` → writes `design/page.json`,
-   `design/<id>.spec.json` and `design/<id>.png` for every section. Read its report: fix every
-   warning (duplicate ids, negative `gapBefore`, "no [data-spec]") by fixing annotation and
-   re-running.
-5. Fill the status table in `CLAUDE.md`: Section (clean name), `id`, ⬜ (no node ids on line B).
-   Add `Reference: design/reference.html, <W>px` above the table.
-6. Show the table **with `gapBefore`** from `page.json` in one message and ask to confirm
-   (merge / split / skip). Wait for the answer.
+   - **Bundled export** (the file has `<script type="__bundler/template">`): the page markup lives
+     inside a JS string with escaped quotes and is unpacked in the browser. Add the attributes there,
+     in the same escaped form (`data-spec=\"hero-title\"`). If an element's markup occurs more than
+     once in the file, mark every occurrence the same way.
+   - **Verify the annotation word by word** (works for one 300 KB line too):
+     `git diff --no-index --word-diff=porcelain design/reference.orig.html design/reference.html`
+     (`--no-index` compares two files outside the repo, `--word-diff=porcelain` prints every added
+     word on a `+` line and every removed one on a `-` line; lines starting with a space or `~` are
+     unchanged text, and the `diff` / `index` / `---` / `+++` / `@@` header lines are not changes).
+     Insert each attribute right after the tag name, followed by a space, so it stays a separate word.
+     Allowed: no `-` lines at all, and every `+` line is only an `id="…"` / `data-spec="…"`
+     (bundled: `\"…\"`). Anything else = revert and redo.
+4. **Is the reference adaptive?** `node scripts/spec-from-html.mjs design/reference.html --probe
+   --width <W>` — `<W>` = the design width: the width the user approved the design at (a Claude Design
+   export often records it, e.g. `"$preview":{"width":1440…}`); unknown → ask. Show the user its
+   result in one message — `@media` boundaries, ranges, proposed widths, verdict — and ask which
+   widths to measure (they may drop one, e.g. 700), then wait:
+   - `ADAPTIVE` → the confirmed widths; `PARTLY ADAPTIVE` → only the widths marked OK;
+   - `NOT ADAPTIVE` → the design width only (desktop-only reference, patterns below it).
+5. `node scripts/spec-from-html.mjs design/reference.html --widths <confirmed, e.g. 1440,768,375>`
+   (desktop only: `--width <W>`) → writes `design/page.json`, `design/<id>.spec.json` and
+   `design/<id>.png` for every section at the design width, and the same files in `design/<W>/` for
+   every extra width. Read its report: fix every warning (duplicate ids, negative `gapBefore`,
+   "no [data-spec]") by fixing annotation and re-running. "hidden at <W>" is information (that
+   element or section isn't shown at that width), not a warning.
+6. Fill the status table in `CLAUDE.md`: Section (clean name), `id`, ⬜ (no node ids on line B).
+   Fill `Reference:` above the table: `design/reference.html, 1440px · measured at 1440, 768, 375 ·
+   @media 640 / 768 / 1024` (or `· desktop only`).
+7. Show the table **with `gapBefore` per measured width** (`80 · 375: 48`) from the `page.json` files
+   in one message and ask to confirm (merge / split / skip). Wait for the answer.
 
 ## 2. Tokens and fonts (first section only; extend when new values appear)
 - Collect tokens from the reference's CSS (inline `<style>` or linked files next to it): colors →
   shadcn variables + brand extras, type scale (fluid per `_shared/references/breakpoints.md`),
   radii, shadows, content width. Write into `app/globals.css`.
+- **Adaptive reference** (`Reference:` lists extra widths): its `@media` boundaries from that line are
+  our breakpoints (`md:` = 768 etc.; any other boundary → a named breakpoint in `@theme`), and its own
+  fluid values (`clamp(…)`, `vw`) are copied as they are — `breakpoints.md` → Line B.
 - **Section spacing:** one `@utility mt-section-<name>` per distinct `gapBefore` > 0 in
-  `design/page.json` (fluid, `_shared/references/breakpoints.md` → Spacing between sections).
+  `design/page.json` (fluid, `_shared/references/breakpoints.md` → Spacing between sections); with
+  extra widths its anchors come from each `design/<W>/page.json`.
 - **Fonts:** the reference usually loads Google Fonts via `<link>` — map to `next/font/google`,
   only the weights actually used. A font that isn't on Google Fonts → stop and ask for files
   (`next/font/local`). More than 2 families → tell the user (same rule as figma-import).
@@ -97,9 +123,11 @@ rules, verification discipline).
    report (brand names and wordplay stay).
 
 ## 4. Responsive plan — mandatory stop
-Step 3 is finished before the plan: spec exists (generated in step 1), texts are in
-`content/site.ts`, assets are in `public/images/<id>/`. The reference is usually desktop-only, so
-every width below it comes from patterns. Read
+Step 3 is finished before the plan: specs exist (generated in step 1), texts are in
+`content/site.ts`, assets are in `public/images/<id>/`. A desktop-only reference: every width below
+it comes from patterns. An adaptive one: a column at a measured width says `reference` (the layout is
+the reference at that width, `responsive-patterns.md` rule 9) and the layout switches at the
+reference's `@media` boundaries; patterns fill only the widths between. Read
 `_shared/references/responsive-patterns.md`, split the section into blocks, pick one pattern per
 block, post the plan in Ukrainian (max 8 lines, same table format as figma-import step 4) + one
 line for the spacing above the section — **and stop**. Wait for the user's OK.
@@ -117,24 +145,28 @@ Tokens sections still apply where they are not Figma-specific, plus
   `next/image` with real `sizes`; `preload` only on the hero (LCP) image. Menus, accordions,
   dialogs → shadcn components.
 
-## 6. Verify the design width (loop, max 3 iterations)
-1. `node scripts/section-check.mjs <id> --widths 1920` — fix every spec mismatch and every `texts`
-   line; numbers win over impressions.
-2. When numbers are clean, **always** open `.qa/sections/<id>-diff.png` and explain every red zone
-   (font rendering / fixed typo / real difference). A word or shape drawn twice = a shifted
-   element → fix the position. For manual measuring between iterations use
-   `node scripts/design-compare.mjs --offsets` (beacons from the specs) or `--measure "<text>"`.
+## 6. Verify the measured widths (loop, max 3 iterations for all of them together)
+1. `node scripts/section-check.mjs <id> --widths <design width>` — with extra widths list every
+   measured width (`--widths 1440,768,375`); each is compared with its own spec and image. Fix every
+   spec mismatch and every `texts` line; numbers win over impressions.
+2. When numbers are clean, **always** open `.qa/sections/<id>-diff.png` (and `<id>-<W>-diff.png`
+   for every extra width) and explain every red zone (font rendering / fixed typo / real
+   difference). A word or shape drawn twice = a shifted element → fix the position. For manual
+   measuring between iterations use `node scripts/design-compare.mjs --offsets` (beacons from the
+   specs) or `--measure "<text>"`, with `--width <W>` for an extra width.
 3. A spec value that looks wrong = wrong annotation → fix the attribute in `design/reference.html`
-   (attributes only!), re-run `spec-from-html.mjs --section <id>`, re-check.
+   (attributes only!), re-run `spec-from-html.mjs --section <id>` with the same `--widths` list as in
+   step 1, re-check.
 4. Anti-oscillation and the 3-iteration stop: same as figma-import.
 
 ## 7. Verify all widths and the page (max 2 rounds)
-1. `node scripts/section-check.mjs <id>` — 360, 412, 768, 1024, 1280, 1440, 1920, 2560; fix every
-   "Layout rules" item and "content stretches beyond design".
-2. Always look at `.qa/sections/<id>-360.png`; other widths only if flagged. Desktop must not
+1. `node scripts/section-check.mjs <id>` — 360, 412, 768, 1024, 1280, 1440, 1920, 2560 + every
+   measured width; fix every "Layout rules" item and "content stretches beyond design".
+2. Always look at `.qa/sections/<id>-360.png`; other widths only if flagged. No measured width may
    regress.
 3. `node scripts/section-check.mjs --page` — every built section starts at its reference `y` at
-   the design width, no touching or overlapping at any width.
+   every measured width (`design/page.json` and each `design/<W>/page.json`), no touching or
+   overlapping at any width.
 
 ## 8. Finish
 - `pnpm lint`, then `pnpm typecheck`; fix until both pass.
@@ -142,18 +174,22 @@ Tokens sections still apply where they are not Figma-specific, plus
   for every ✅ section that uses them, and `--page`.
 - Status table: section → ✅; Notes = spec + texts count, pixel diff with red-zone explanations,
   known differences, placeholders.
-- **Commit = everything this section touched** (`git status` first; ignored files stay out, never
-  `git add -f`). Propose `feat(<id>): build section from reference` with the file list. Commit
+- **Commit = everything this section touched** (`git status` first — including `design/<W>/` specs
+  and `page.json` of every extra width; ignored files stay out, never `git add -f`). Propose `feat(<id>): build section from reference` with the file list. Commit
   only after the user says yes.
 
 ## Re-pull (the reference changed for this section)
 The user replaces `design/reference.html` (and the backup: new export → new
 `reference.orig.html`), annotation is restored on the new markup (attributes only, verified by
-diff), then `spec-from-html.mjs --section <id>`. A spec with `copyUpdated` needs `--force` — only
-with the user's explicit OK, because it re-enables the text check against the reference copy.
+diff), then `spec-from-html.mjs --section <id>` with the same `--widths` list as before. If the new
+reference's CSS changed, run `--probe` again first: new `@media` boundaries → show them and ask (the
+breakpoints and the measured widths may change; a dropped width's `design/<W>/` folder is deleted only
+with the user's OK). A spec with `copyUpdated` needs `--force` — only with the user's explicit OK,
+because it re-enables the text check against the reference copy.
 
 ## Image budget per section
-`design/<id>.png` (0–1) · `<id>-diff.png` (1–2) · `<id>-360.png` (1) · flagged widths (0–2).
+`design/<id>.png` (0–1) · `<id>-diff.png` (1–2) · `<id>-360.png` (1) · flagged widths (0–2) · per
+extra width: `design/<W>/<id>.png` (0–1) + `<id>-<W>-diff.png` (1).
 
 ## Context hygiene
 One section per session: after the commit, tell the user to run `/clear` before the next section.
@@ -161,7 +197,7 @@ Never read the whole reference twice. Long tasks arrive as `.qa/prompts/<name>.m
 
 ## Report (Ukrainian, max 10 lines)
 ```
-<Section> ✅ — spec 14/14 · texts 20/20 · pixel diff 2.1% · 7 widths OK · page OK
+<Section> ✅ — spec 14/14 · 375: 10/10 · texts 20/20 · 375: 18/18 · pixel diff 2.1% / 375: 3.0% · 9 widths OK · page OK
 Red zones: <each zone → what it is>
 Fixed: <short list>
 Left: <none | differences and why>
@@ -173,7 +209,9 @@ Next: /clear, then /html-import <next section> (or /landing)
 
 ## Stop and ask when
 `design/reference.html` missing or doesn't render · sections not separable (one flat div soup and
-CSS blocks tag renaming) · annotation diff shows anything beyond added attributes · font not on
+CSS blocks tag renaming) · annotation diff shows anything beyond added attributes · design width
+unknown · `--probe` says NOT / PARTLY ADAPTIVE (confirm desktop only or which widths) · new `@media`
+boundaries after a re-pull · font not on
 Google Fonts · a remote image won't download (auth, dead link) · a responsive choice hides or
 reorders content · `copyUpdated` spec would need `--force` · still mismatching after 3 iterations.
 

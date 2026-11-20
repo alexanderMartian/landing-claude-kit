@@ -94,10 +94,10 @@ Then by `Design source:`
 
 - **figma** — `.mcp.json` is copied into the project and the `figma-bridge` MCP tool `list_files`
   returns the design file (Figma Desktop open + Figma MCP Bridge plugin running).
-- **claude-design** — `design/reference.html` exists, and `node scripts/spec-from-html.mjs` has been
-  run: `design/page.json`, `design/*.spec.json` and `design/*.png` are present. If the reference is
-  missing, tell the user to export the approved Claude Design page as HTML to
-  `design/reference.html` — never design or invent it yourself.
+- **claude-design** — `design/reference.html` exists (the specs are generated later, by `html-import`
+  step 1: annotation → `--probe` → `spec-from-html.mjs`). If the reference is missing, tell the user
+  to export the approved Claude Design page as HTML to `design/reference.html` — never design or
+  invent it yourself.
 
 Tell the user only the missing items. When all pass → set `Phase: build`, and offer once:
 `/deploy` (steps 0–6) can run now, in parallel with the build, so the client watches a preview link
