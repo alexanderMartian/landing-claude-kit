@@ -126,6 +126,7 @@ Prefer these over hand-made menus, accordions and modals. `shadcn init` already 
 - Name by role, not by Figma names (`primary/500` → `--primary`). If Figma has variables (`get_variable_defs`), reuse their structure.
 
 ## Spec values (for `design/<id>.spec.json`)
+Same rules for every extra artboard (`design/<W>/<id>.spec.json`): values from that artboard's nodes, `x`/`y` relative to that artboard's section frame.
 - `lineHeight` in px: PIXELS → value; PERCENT → fontSize × value / 100; AUTO → omit.
 - `letterSpacing` in px: PIXELS → value; PERCENT → fontSize × value / 100.
 - `color` / `bg`: only solid fills with opacity 1 (the checker compares hex); skip gradients, images and semi-transparent fills.

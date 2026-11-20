@@ -1,14 +1,14 @@
 ---
 name: figma-import
-description: Builds one landing section at a time from a Figma desktop frame through the Figma MCP Bridge — maps the page (sections + spacing), pulls the section once (spec + reference image + assets), plans responsive behaviour from patterns, codes it mobile-first for 360–2560 px, verifies the design width by numbers and pixel diff, verifies other widths by layout rules and the whole page by section positions, then commits. Use when the user runs /figma-import, asks to build a section from Figma, or /landing routes to the build phase.
+description: Builds one landing section at a time from Figma artboards (a desktop frame plus optional mobile / tablet frames) through the Figma MCP Bridge — finds and groups the artboards, maps the page (sections + spacing per artboard), pulls the section once per artboard (spec + reference image + assets), plans responsive behaviour from the artboards and patterns, codes it mobile-first for 360–2560 px, verifies every artboard width by numbers and pixel diff, other widths by layout rules and the whole page by section positions, then commits. Use when the user runs /figma-import, asks to build a section from Figma, or /landing routes to the build phase.
 ---
 
 # Figma import — one section per run
 
 ## Principles
-1. **The design is the truth only at its frame width** (usually 1920). Every other width (360–1440, 2560) follows `.claude/skills/_shared/references/responsive-patterns.md` and `.claude/skills/_shared/references/breakpoints.md`, not guesses.
+1. **The design is the truth only at its artboard widths** — the desktop frame (usually 1920, the primary artboard) and every mobile / tablet frame (extra artboards). Every other width (360–1440, 2560) follows `.claude/skills/_shared/references/responsive-patterns.md` and `.claude/skills/_shared/references/breakpoints.md` (→ Several artboards), not guesses.
 2. **Numbers over eyes.** Spec mismatches from `scripts/section-check.mjs` are fixed first; images are a final check for what numbers can't catch.
-3. **Figma once per section.** Pull everything into `design/` in step 3; later iterations never call Figma again.
+3. **Figma once per section.** Pull everything into `design/` (primary) and `design/<W>/` (each extra artboard, `<W>` = its width) in step 3; later iterations never call Figma again.
 4. **One section per run, end to end:** desktop match → all widths → page positions → lint/typecheck → status → commit. Never start the next section in the same run.
 5. **Keep the Pro limit:** read at most ~5 images per section (budget below). Prefer text reports.
 6. **The spec and the tools describe the design, not our code.** Never change spec values, `scripts/` or `.claude/` to make a check pass. If a check looks wrong, report it — tool fixes go to the kit after review. Allowed spec edits: add a missing element from Figma; drop `h` of a content-driven block; fix a value that was copied wrong from Figma (say so in a `_note`). A top-level `"copyUpdated": true` set by /client-copy is sanctioned — never remove it, and never set it yourself.
@@ -18,7 +18,7 @@ description: Builds one landing section at a time from a Figma desktop frame thr
 | Need | Tool |
 |---|---|
 | Is the plugin connected | `list_files` |
-| Page → frames → sections (+ their bounds) | `get_design_context` (no selection = current page, `depth: 2`) |
+| Page → artboards → sections (+ their bounds) | `get_design_context` (no selection = current page, `depth: 2`) |
 | Full tree of one section | `get_node` with the section node id |
 | Tokens | `get_variable_defs`, `get_styles` |
 | Reference image, assets → files | `save_screenshots` |
@@ -34,10 +34,24 @@ Not exported by the Bridge — check the reference image or ask the user: text c
 - Claude Code runs from the project root (Bridge writes files relative to that folder). In Bash use relative paths (`scripts/…`, `design/…`).
 
 ## 1. Map the page (only when the status table has no node ids or `design/page.json` is missing)
-1. `get_design_context` with `depth: 2`. It reads the selection if something is selected (`selectionCount > 0`) — then either the selection is the desktop frame, or ask the user to press Esc in Figma and call again. Find the desktop frame (width ≈ 1920). If there are several candidate frames, or a mobile frame (≈ 360–430 wide) exists, ask which is which.
-2. **Sections = direct children of the desktop frame that are frames.** If the children are mostly loose texts, rectangles, groups and images (a flat design), propose a split by y-ranges (name + y from–to) and ask the user to wrap each range into a frame in their copy: select the layers → `Ctrl + Alt + G` → rename. Then call again.
-3. Fill the status table: Section (clean name), `id` (kebab-case, unique — becomes `<section id>`), Figma node (`12:345`), ⬜. Add `Design frame: <node id>, <W>×<H>` above the table.
-4. Write **`design/page.json`** — the page map, from the section frames' bounds (y relative to the design frame):
+1. **Find the artboards.** `get_design_context` with `depth: 2`. It reads the selection if something is selected (`selectionCount > 0`) — ask the user to press Esc in Figma and call again. List every top-level frame of the page with its size and number of child frames, and classify it:
+   - **page-like**: width 320–2560 and (≥ 2 child frames, or height ≥ width) — a candidate artboard;
+   - **not page-like** (a component, a card, a strip, a style board) — show it, propose to ignore;
+   - **close widths**: two page-like frames whose widths differ by < 10 % (1920 / 1900, 1440 / 1366) — two versions of one width or two artboards? Ask.
+   The widest confirmed artboard is the **primary** (→ `design/`); every other one is an **extra artboard** (→ `design/<W>/`, `<W>` = its width, e.g. `design/375/`).
+   **One page-like frame and nothing doubtful → no question**, go on. Otherwise ask in one message, then wait:
+   ```
+   Frame              Size         Sections  Role
+   Desktop            1920×6200    8         primary → design/
+   Mobile             375×9400     8         extra → design/375/
+   Desktop alt        1900×6150    8         ? close to 1920 — another version or ignore?
+   Card               360×200      0         ignore? (not a page)
+   ```
+   Artboards live on the current Figma page only. If the user says a mobile / tablet version exists elsewhere, ask them to switch the page in Figma and write "далі", then call again and add its frames.
+2. **Sections = direct children of each artboard that are frames.** If the children are mostly loose texts, rectangles, groups and images (a flat design), propose a split by y-ranges (name + y from–to) and ask the user to wrap each range into a frame in their copy: select the layers → `Ctrl + Alt + G` → rename. Then call again. Same for every artboard.
+3. **Match the sections of each extra artboard to the primary's** — by layer name, then by order. The same section on every artboard keeps one `id` (one component, one `<section id>`). Anything that doesn't match 1:1 → ask: merged / split on that artboard, a section only that artboard has (its own `id`), a section that artboard doesn't have (`375: —` — checked there by layout rules only).
+4. Fill the status table: Section (clean name), `id` (kebab-case, unique — becomes `<section id>`), Figma node (`12:345`, extra artboards appended: `12:345 · 375: 20:15`), ⬜. Fill `Artboards:` in the header: `1920 2013:1 (primary) · 375 2100:1`.
+5. Write **`design/page.json`** — the page map of the primary artboard, from the section frames' bounds (y relative to the artboard) — and the same for every extra artboard in **`design/<W>/page.json`** (`"pageWidth": <W>`, its own y / height / gapBefore, the same ids; a section it doesn't have is left out):
 ```json
 {
   "pageWidth": 1920,
@@ -50,23 +64,30 @@ Not exported by the Bridge — check the reference image or ask the user: text c
 ```
    - `gapBefore` = this `y` − (previous `y` + previous `height`), in design order. A frame that lies over another one (header over hero) gets `"overlay": true` and no gap.
    - A gap < 0 (frames overlap) or an odd value (1–7 px) → show it and ask; never guess.
-5. Show the table **with `gapBefore`** in one message and ask to confirm (merge / split / skip, layer names like "Frame 247"). Wait for the answer.
+6. Show the table **with `gapBefore` per artboard** (`80 · 375: 48`) in one message and ask to confirm (merge / split / skip, layer names like "Frame 247"). Wait for the answer.
 
 ## 2. Tokens and fonts (first section only; extend when new values appear)
 - `get_variable_defs` and `get_styles`. Many files have none — then collect tokens from the section values in step 3.
 - Map per `references/figma-mapping.md` → Tokens: colors into the shadcn variables + brand extras, fonts, type scale (fluid tokens per `.claude/skills/_shared/references/breakpoints.md`), radii, shadows, content width. Write into `app/globals.css`. Fonts via `next/font`; a font that isn't on Google Fonts → ask for files (`next/font/local`).
-- **Section spacing:** one `@utility mt-section-<name>` per distinct `gapBefore` > 0 in `design/page.json` (fluid, `.claude/skills/_shared/references/breakpoints.md` → Spacing between sections).
+- **Several artboards:** every token takes one anchor per artboard (its value there) — `breakpoints.md` → Several artboards (two anchors = one clamp; three or more = segments; an odd artboard width = a named breakpoint in `@theme`).
+- **Section spacing:** one `@utility mt-section-<name>` per distinct `gapBefore` > 0 in `design/page.json` (fluid, `.claude/skills/_shared/references/breakpoints.md` → Spacing between sections); with extra artboards its anchors come from each `design/<W>/page.json`.
 - **Several font families:** never swap a family globally to fit one section. Add a separate token/utility for the extra family and use it only where Figma uses it. Tell the user when the design uses more than 2 families.
 - Set `Tokens: ✅` in the status.
 
-## 3. Pull the section (once)
+## 3. Pull the section (once per artboard)
+Steps 1–3 below run for the primary artboard into `design/`, then for every extra artboard that has this section into `design/<W>/` (same file names). Extra-artboard rules:
+- **Same keys:** an element that exists on several artboards keeps one `data-spec` key in every spec (it is one element in the code). An element only that artboard has (a burger button) gets its own key; an element that artboard hides is left out of its spec.
+- **Assets** are exported once, from the primary artboard. The same picture in another crop → the same file (crop with `object-position`); a different picture → its own file with a `-<W>` suffix (`hero-375.jpg`).
+- **Texts** come from the primary artboard. A text that differs on another artboard (a shortened heading) → ask: one field in `content/site.ts`, or a second field for that width.
+- `frame.pageWidth` / `frame.x` follow the same rules, with the artboard's width as the page width.
+
 1. `get_node` with the section's node id. If the response is huge (≈150+ nodes), call `get_node` per direct child instead.
    - **Repeated section** (same structure as a section already built, e.g. a second product carousel): don't run steps 4–5 again. Read only the heading and text nodes, reuse the component, add the data, copy the spec with new keys/node ids, check. Any change to the shared component → agree with the user, then re-check every section that uses it.
 2. `save_screenshots` (Bridge never overwrites files — when re-pulling, `Remove-Item` the old ones first):
-   - reference: `{ nodeId: <section>, outputPath: "design/<id>.png", format: "PNG", scale: 1 }`
+   - reference: `{ nodeId: <section>, outputPath: "design/<id>.png", format: "PNG", scale: 1 }` (extra artboard: `"design/<W>/<id>.png"`)
    - photos → `public/images/<id>/<name>.jpg` (`format: "JPG"`, `scale: 2`); logos and illustrations → `.svg` (`format: "SVG"`). Generic icons → `lucide-react` instead of exporting. Kebab-case names.
    - Re-exported an asset in another format → delete the old file before the commit.
-3. Write `design/<id>.spec.json` — 6–15 elements that define the look (section box, headings, one body text, buttons, one representative card, media, auto-layout containers):
+3. Write `design/<id>.spec.json` (extra artboard: `design/<W>/<id>.spec.json`) — 6–15 elements that define the look (section box, headings, one body text, buttons, one representative card, media, auto-layout containers):
 ```json
 {
   "section": "hero",
@@ -98,8 +119,8 @@ Not exported by the Bridge — check the reference image or ask the user: text c
    - **Vertical trim:** a text box shorter than lines × lineHeight with all glyphs inside it means Figma Vertical trim ("Cap height to baseline"), not a design error. See `references/figma-mapping.md` → Text.
 
 ## 4. Responsive plan — mandatory stop
-**Step 3 is finished before the plan:** spec (elements + texts), texts in `content/site.ts` and asset files are written. "No code before OK" means no component code — data files are part of step 3.
-Read `.claude/skills/_shared/references/responsive-patterns.md`. Split the section into blocks, pick one pattern per block, post the plan in Ukrainian (max 8 lines) — starting with what step 3 wrote (`design/footer.spec.json — 12 elements, 20 texts · 4 icons in public/images/footer/`) — **and stop**:
+**Step 3 is finished before the plan:** spec (elements + texts) for every artboard, texts in `content/site.ts` and asset files are written. "No code before OK" means no component code — data files are part of step 3.
+Read `.claude/skills/_shared/references/responsive-patterns.md`. Split the section into blocks, pick one pattern per block, post the plan in Ukrainian (max 8 lines) — starting with what step 3 wrote (`design/footer.spec.json — 12 elements, 20 texts · design/375/footer.spec.json — 9 elements, 20 texts · 4 icons in public/images/footer/`) — **and stop**. A column at an artboard width says `artboard` (the layout is that artboard, rule 9); patterns fill only the other widths:
 ```
 Block             Pattern       360           768        1280        ≥1920
 Text + image      split         stack, img↓   stack      2 cols      design
@@ -112,44 +133,44 @@ Read `references/figma-mapping.md` and `.claude/skills/_shared/references/breakp
 - `components/sections/<Name>.tsx`, Server Component, `<section id="<id>">`. `data-spec="<key>"` on every spec element. Client-only parts (menu, accordion, form) in small separate components.
 - Render it in `app/page.tsx` inside `<main>` in design order (Header/Footer may go to `app/layout.tsx`). Without this the checker can't find the section.
 - **Spacing above the section** comes from `design/page.json`: `className="mt-section-*"` on the section in `app/page.tsx` (margin, not padding — the gap stays outside the section's background). The section component accepts `className` and merges it with `cn()`; never hard-code the gap inside a reusable component. `gapBefore: 0` → no class.
-- Base classes = 360 px, then `md:` `lg:` `xl:` `2xl:` `3xl:`. Design values land at `3xl` (1920) or are the max of a fluid token.
+- Base classes = 360 px, then `md:` `lg:` `xl:` `2xl:` `3xl:`. Design values land at `3xl` (1920) or are the max of a fluid token. With a phone artboard (≈ 360–430) the base classes carry its values; every other artboard's values land at its width (`breakpoints.md` → Several artboards).
 - Translate Figma structure, don't copy coordinates: auto layout → flex/grid + gap + padding; fixed text widths → `max-w-*`; content width from the token; full-bleed backgrounds.
 - Tokens only (no raw hex, no `text-[#...]`). Images: `next/image` with real `sizes`; `preload` only on the hero (LCP) image — Next 16 replacement for the deprecated `priority`.
 - Icons: by the Figma layer name (`arrow-right` → `ArrowRight`, not a chevron). Menus, accordions, dialogs → shadcn components, not hand-made ones.
 
-## 6. Verify the design width (loop, max 3 iterations)
-1. `node scripts/section-check.mjs <id> --widths 1920`
+## 6. Verify the artboard widths (loop, max 3 iterations for all of them together)
+1. `node scripts/section-check.mjs <id> --widths 1920` — with extra artboards list every artboard width (`--widths 1920,375`); each one is compared with its own spec and image.
 2. Fix every spec mismatch it prints (`hero-title fontSize: ours 64 ≠ design 72`). Numbers win over impressions. A `→ looks like Figma Vertical trim` hint: ask the user to confirm the setting in Figma, then apply the trim (figma-mapping.md → Text). Never cover a height difference with `h-*`, `max-h-*` + `overflow-hidden` or a magic gap.
 3. Fix every `texts` line (`"Jobs" is off by x +70 px`) the same way — find which container is off, don't move single texts.
-4. When spec and texts are clean, **always** open `.qa/sections/<id>-diff.png` (a low % proves nothing: a dark, sparse section hid a 70 px shift at 3%). Red = differs from Figma. Go through the `red zones` the checker lists and name each one: font rendering (thin outline of the same glyphs), a fixed typo (only those words), or a real difference — missing or extra element, order, image crop, white box around a photo (blend mode), alignment, icons, decor. **A word or shape drawn twice = a shifted element** → add it to the spec and fix the position. Open `design/<id>.png` only if the diff is unclear.
+4. When spec and texts are clean, **always** open `.qa/sections/<id>-diff.png` — and `<id>-<W>-diff.png` for every extra artboard — (a low % proves nothing: a dark, sparse section hid a 70 px shift at 3%). Red = differs from Figma. Go through the `red zones` the checker lists and name each one: font rendering (thin outline of the same glyphs), a fixed typo (only those words), or a real difference — missing or extra element, order, image crop, white box around a photo (blend mode), alignment, icons, decor. **A word or shape drawn twice = a shifted element** → add it to the spec and fix the position. Open `design/<id>.png` (or `design/<W>/<id>.png`) only if the diff is unclear.
 5. Pixel diff > 10% is reported as an issue by the checker — the section is not done until every red zone is explained and the real ones are fixed. Never write "expected" for a zone you haven't looked at; when the % grows between runs, read the diff image before explaining it.
 6. Ignore thin red outlines around glyphs and anything under 2 px.
 7. Anti-oscillation: never undo a fix unless the next measurement got worse. If the same property flips twice, stop and report it.
 8. After 3 iterations, stop and list what still differs and why (missing font, longer copy, image crop).
 
 ## 7. Verify all widths and the page (max 2 rounds)
-1. `node scripts/section-check.mjs <id>` — 360, 412, 768, 1024, 1280, 1440, 1920, 2560.
+1. `node scripts/section-check.mjs <id>` — 360, 412, 768, 1024, 1280, 1440, 1920, 2560 + every artboard width.
 2. Fix every "Layout rules" item and every "content stretches beyond design".
 3. Always look at `.qa/sections/<id>-360.png`; other widths only if they have issues. Check against the plan: hierarchy, spacing rhythm, CTA visible without hunting, nothing cramped.
-4. The full run re-checks 1920 — desktop must not regress.
-5. `node scripts/section-check.mjs --page` — every built section must start at its Figma y at 1920 and must not touch or overlap its neighbours at any width. The report names the first section where the difference appears; fix that one (its gap or the height of the section above), not the ones below.
+4. The full run re-checks every artboard — no artboard may regress.
+5. `node scripts/section-check.mjs --page` — every built section must start at its Figma y on every artboard (1920 and each `design/<W>/page.json`) and must not touch or overlap its neighbours at any width. The report names the first section where the difference appears; fix that one (its gap or the height of the section above), not the ones below.
 
 ## 8. Finish
 - `pnpm lint`, then `pnpm typecheck`; fix until both pass.
 - **Shared changes:** if this run changed `app/globals.css`, `app/layout.tsx` or a component used by other sections, re-run `section-check` for every ✅ section that uses it, and `--page`.
 - Status table: section → ✅; Notes = spec + texts count, pixel diff with what the red zones are, known differences, placeholders.
-- **Commit = everything this section touched.** Run `git status`: every file this run changed or created must be in the list (component, `content/site.ts`, `app/page.tsx` / `app/layout.tsx` for fonts or placement, `app/globals.css`, `design/<id>.spec.json`, `design/page.json`, `public/images/<id>/`, `CLAUDE.md`). Ignored files (`design/*.png`, `.qa/`) stay out — never `git add -f`. (Coffea: a Testimonials commit missed the font in `layout.tsx` and the data in `site.ts` — it didn't build on its own.)
+- **Commit = everything this section touched.** Run `git status`: every file this run changed or created must be in the list (component, `content/site.ts`, `app/page.tsx` / `app/layout.tsx` for fonts or placement, `app/globals.css`, `design/<id>.spec.json`, `design/page.json`, `design/<W>/<id>.spec.json` + `design/<W>/page.json` for every extra artboard, `public/images/<id>/`, `CLAUDE.md`). Ignored files (`design/*.png`, `.qa/`) stay out — never `git add -f`. (Coffea: a Testimonials commit missed the font in `layout.tsx` and the data in `site.ts` — it didn't build on its own.)
 - Propose the commit (`feat(<id>): build section from Figma`) with the file list. Commit only after the user says yes. After the commit `git status` must show nothing from this section.
 
 ## Image budget per section
-`design/<id>.png` (0–1) · `<id>-diff.png` (1–2) · `<id>-360.png` (1) · flagged widths (0–2). Never re-read `get_node` output — the spec file is the memory.
+`design/<id>.png` (0–1) · `<id>-diff.png` (1–2) · `<id>-360.png` (1) · flagged widths (0–2) · per extra artboard: `design/<W>/<id>.png` (0–1) + `<id>-<W>-diff.png` (1). Never re-read `get_node` output — the spec files are the memory.
 
 ## Context hygiene
 One section per session: after the commit, tell the user to run `/clear` before the next section. Never `get_node` a whole large section twice. Long tasks from the user arrive as `.qa/prompts/<name>.md` — read the file.
 
 ## Report (Ukrainian, max 10 lines)
 ```
-<Section> ✅ — spec 14/14 · texts 20/20 · pixel diff 2.1% · 7 widths OK · page OK
+<Section> ✅ — spec 14/14 · 375: 10/10 · texts 20/20 · 375: 18/18 · pixel diff 2.1% / 375: 3.0% · 9 widths OK · page OK
 Red zones: <each zone → what it is (typo fix / font rendering / …)>
 Fixed: <short list>
 Left: <none | differences and why>
@@ -159,7 +180,7 @@ Next: /clear, then /figma-import <next section> (or /landing)
 ```
 
 ## Stop and ask when
-Bridge not reachable · font not on Google Fonts · flat design (no section frames) · section boundaries unclear · section frames overlap or a gap looks odd · a responsive choice hides or reorders content · a mobile frame exists (use it as the 360 reference instead of patterns) · Vertical trim suspected (confirm in Figma) · text glyphs really overflow their box in Figma (real design error: ask — exact visual match with a commented compensation, or honest spacing) · still mismatching after 3 iterations.
+Bridge not reachable · font not on Google Fonts · flat design (no section frames) · section boundaries unclear · section frames overlap or a gap looks odd · a responsive choice hides or reorders content · frames close in width (< 10 %) or a frame that doesn't look like a page · an extra artboard's sections don't match the primary's 1:1 · a text differs between artboards · Vertical trim suspected (confirm in Figma) · text glyphs really overflow their box in Figma (real design error: ask — exact visual match with a commented compensation, or honest spacing) · still mismatching after 3 iterations.
 
 ## Don't
 - Don't call `get_node` on the whole page, and don't re-pull a section unless the design changed.
