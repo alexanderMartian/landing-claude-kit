@@ -17,6 +17,14 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
 - Робота над лендінгом клієнта цього файлу НЕ потребує: у проєкті замовлення стан живе в його `CLAUDE.md`
   (шапка «Project status»), нова сесія там — просто `/landing`, без стартового повідомлення.
 
+**Журнал і архів (з 2026-11-20, картка №33).** Цей файл — лише ЧИННИЙ стан: шапка, черга, чинні рішення,
+живі нотатки. Повна історія — `docs/build-archive.md` (звичайна сесія його НЕ читає; лише щоб з'ясувати, чому
+колись вирішили саме так). Правила, яких дотримується кожна сесія:
+- картку закрито (✅) → тут статус і 1–2 рядки «що зібрано»; повна примітка (план, питання, перевірки) — в архів;
+- рішення змінилося → тут лише чинна версія; стара разом із «чому змінили» — в архів;
+- архів лише доповнюється: нові записи — в кінець, з датою; старе там не переписується і не видаляється;
+- перенесення в архів робиться в тому самому коміті, що й закриття картки чи зміна рішення.
+
 **Як почати нову сесію збірки kit'а** — скопіювати в новий чат і замінити останній рядок:
 
 ```
@@ -45,251 +53,151 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
 | # | Файл / блок | Статус | Примітка |
 |---|---|---|---|
 | 1 | `BUILD.md` | ✅ 2026-11-15 | цей файл |
-| 2 | `global/CLAUDE.md` | ✅ 2026-11-15 | v1 + 2 рядки: читати BUILD.md/CLAUDE.md на старті; виняток Figma у правилі CLI-over-MCP; + рядок стану на початку відповідей у kit-сесіях (перевірка проти BUILD.md) |
-| 3 | `project/CLAUDE.md` (шаблон v2) | ✅ 2026-11-15 | шапка Project status повністю під intake (+ гілкові поля A/B, Phase від intake); Stack без Vercel (GA4, FORM_PROVIDER, api/subscribe); LCP-картинка → проп `preload` (редакція з Рішень); SEO-рядок: site-url env + режими за Package; commands + spec-from-html/design-compare; design/ описано для обох ліній; env-список розширено; Decisions-коментар + client-copy/seo-setup. Можливі дрібні правки при №21 (radius-override) · 2026-11-16: шість перемикачів у шапці; GA4 прибрано; SEO/Animations у Conventions — через перемикачі · 2026-11-16: + правила зі збірки starter'а (без proxy/middleware, cacheComponents, edge; fetch замість SDK; CSP-список; SocialIcons; next ≥ 16.2.3; typecheck з typegen; check:size; нові файли в Structure; CONTACT_FROM_EMAIL) |
-| 4 | `packages.md` | ✅ 2026-11-16 | дані отримано 2026-11-15 (розділ «Пакети Fiverr» нижче); сам файл — коли повернемось до пакетного шару (разом з intake) · 2026-11-16: чекає аналізу Fiverr-гігів Олександром; без файла intake питає перемикачі вручну. Файл = значення перемикачів за пакетом + описи + (пізніше) Requirements-питання · 2026-11-16 ЗАПИСАНО: `project/dot-claude/skills/landing/references/packages.md` (3 пакети з фінального гіга, перемикачі за замовчуванням, extras → перемикачі, «не пропонується»); розділ Fiverr Requirements-питань — порожній, дописати пізніше |
+| 2 | `global/CLAUDE.md` | ✅ 2026-11-15 | v1 + читати BUILD.md/CLAUDE.md на старті, виняток Figma у CLI-over-MCP, рядок стану на початку відповідей у kit-сесіях |
+| 3 | `project/CLAUDE.md` (шаблон v2) | ✅ 2026-11-15 | шапка Project status (intake, шість перемикачів, гілки A/B), Stack, Commands, Structure, Conventions (зі збірки starter'а, №22, №28) |
+| 4 | `packages.md` | ✅ 2026-11-16 | `project/dot-claude/skills/landing/references/packages.md`: 3 пакети, перемикачі за замовчуванням, extras; розділ Fiverr Requirements-питань — порожній, дописати пізніше |
 | 5 | `project/.gitattributes` | ✅ 2026-11-15 | дослівна копія з v1 |
-| 6 | `project/dot-claude/settings.json` | ✅ 2026-11-15 | v1 + git status/diff/log/ls-files/branch/rev-parse, find public, нові скрипти; deny без змін |
-| 7 | `scripts/section-check.mjs` | ✅ 2026-11-15 | v1 + 412 у DEFAULT_WIDTHS + невідома властивість spec тепер issue (було: тихий skip) + підтримка `copyUpdated` (тексти skip, великий diff → info; додано 2026-11-15 разом з client-copy). Пізніше окремою карткою: uneven-wrap, hit-area ::after |
-| 8 | `scripts/visual-check.mjs` | ✅ 2026-11-15 | v1 + прапорець `--widths` + 412 у стандартних ширинах (меню — найменша ≤480, Tab — лише з 1440, reduced-motion — 1440 або найбільша). 2560 свідомо НЕ додано: розтяг понад дизайн ловить section-check |
-| 9 | `scripts/lighthouse-summary.mjs` | ✅ 2026-11-15 | дослівна копія з v1 (писаний під Lighthouse 13, перевірений на Coffea) |
-| 10 | `scripts/spec-from-html.mjs` | ✅ 2026-11-15 | НОВИЙ: міні-сервер + Playwright міряє референс-HTML → design/page.json, *.spec.json (`pageWidth` для вузьких секцій), *.png; формули вимірів = section-check (круговий тест 100%); spec із `copyUpdated` не перезаписує без `--force`; `--section <id>` |
-| 11 | `scripts/design-compare.mjs` | ✅ 2026-11-15 | генералізація .qa/compare-shots + measure-* з Nudge AI: `--offsets` (маячки зі спеків, дефолт), `--measure "<текст>"`, `--shots [--section]`; працює і без референса (лінія A — проти спеків); формула тексту = section-check |
-| 12 | `dot-claude/skills/_shared/references/` (breakpoints, responsive-patterns) | ✅ 2026-11-15 | дослівні копії з v1; «мобільний апдейт» змісту (375–430 у таблиці, grid-правило, safe areas, uneven-wrap у section-check) — окремою карткою пізніше |
-| 13 | `skills/landing/` (оркестратор v2) | ✅ 2026-11-15 | 5 фаз (intake → scaffold → build → qa → done); intake одним повідомленням, 8 питань, «інше» для форми/розсилки/хостингу; гілки figma / claude-design у scaffold і build; qa: /seo-setup для ВСІХ пакетів (режим за Package); done + Premium-пункти (Sanity, 14 днів) · 2026-11-16: intake з перемикачами (+ custom), qa/done читають перемикачі, нагадування про аналітику й непрореалізовану Sanity · 2026-11-16: scaffold адаптує starter за intake — перейменування Worker'а (name + self-reference), content/site.ts, Basic → видалити /thank-you, Newsletter: no → видалити subscribe + NewsletterForm; проєкт не зі starter'а — стоп · 2026-11-17: перейменування Worker'а → у `/deploy`; `/animate` обов'язковий у qa; done → `/deploy` + перевірка анімацій |
-| 14 | `skills/figma-import/` (+ figma-mapping.md) | ✅ 2026-11-15 | v1 + шляхи на `_shared` + copyUpdated у принципі 6; при акцептації: 412 у список ширин кроку 7.1, hero-картинка через `preload` (крок 5) |
-| 15 | `skills/html-import/` | ✅ 2026-11-15 | НОВИЙ: дзеркало figma-import для лінії B. Крок розмітки референса (id + data-spec, бекап reference.orig.html, diff лише з доданими атрибутами); spec генерує лише spec-from-html.mjs; референс цілком читається раз, далі — фрагменти + /clear; зовнішні картинки → public/images/<id>/ (ліцензія — рядок у звіті); шрифти → next/font/google, інші — питати |
-| 16 | `skills/seo-setup/` | ✅ 2026-11-15 | v2: режими hygiene/full за Package (robots-захист прев'ю — і в Basic); хостинг-агностичний site-url (NEXT_PUBLIC_SITE_URL + NEXT_PUBLIC_ENV, fail-closed); full + ключові фрази (2 шари, виконання через /client-copy), NAP=GBP, FAQPage опційно, verification-тег, GBP-чеклист клієнту + Bing; заборона self-serving review markup. Збудовано після веб-дослідження on-page/local SEO 2026 · 2026-11-16: режим із перемикача SEO:, без нього — питати |
-| 17 | `dot-claude/skills/animate/` (+ recipes.md) | ✅ 2026-11-15 | v1 + tier-блок у кроці 2 за `Package:` (Basic — лише стандартний пакет; Standard/Premium — + rich-меню: лічильники, паралакс, progress bar, Motion через LazyMotion). Rich-рецепти (лічильники, progress bar) — окремою карткою перед першим Standard-замовленням · 2026-11-16: tier-блок читає Animations:; крок 6 пише в Decisions, а не дубль у Conventions |
-| 18 | `dot-claude/skills/client-copy/` | ✅ 2026-11-15 | v1 + крок 4: ставить `"copyUpdated": true` у spec змінених секцій і рядок у CLAUDE.md → Decisions. section-check відповідно оновлено (див. №7) |
-| 19 | `agents/` (visual-qa, code-reviewer, landing-auditor) | ✅ 2026-11-16 | visual-qa: ширини +412, «дизайн-збіг (Figma або HTML-референс) — не моя робота». landing-auditor: Step 0 читає Package+Decisions, перевірки [all]/[std+] (Basic = hygiene, відсутність full-SEO — лише інфо-рядок); LCP = лише проп `preload`; robots через NEXT_PUBLIC_ENV/lib/site-url.ts; self-serving review markup = Critical. code-reviewer: правила верстки не дублюються — перевірка проти `## Conventions` з цитуванням рядка; HSTS і версія Node — без Vercel, за полем Hosting; LCP = `preload`; SEO за Package; шлях breakpoints → `_shared/references/`; + api/subscribe, FORM_PROVIDER, Slack/Telegram-розмітка, wa.me, заборона Vercel-only пакетів · 2026-11-16: auditor і reviewer читають SEO: (маркер [std+] → [full]); перевірку аналітики/GA4 прибрано |
-| 20 | `figma/mcp.json` | ✅ 2026-11-15 | дослівна копія з v1 `project/.mcp.json` (figma-bridge, stdio, npx @gethopp/figma-mcp-bridge@0.0.25); у kit'і зберігається БЕЗ крапки (`figma/mcp.json`) — віддалені інструменти не можуть писати файл `.mcp.json`, як і папки `.claude` (та сама конвенція, що dot-claude); scaffold на лінії A копіює його в корінь проєкту як `.mcp.json` |
-| 21 | `landing-starter` (окремий репозиторій) | ✅ 2026-11-17 | робиться, коли 2–19 устаканяться · 2026-11-16: template-репозиторій на GitHub Олександра (рішення про схему репозиторіїв); входять шаблони сторінок Privacy Policy, 404, thank-you; аналітика (Umami / GA4) і cookie-банер — лише за перемикачем, за замовчуванням нічого; розсилка — лише Brevo · 2026-11-16 ПАУЗА 🔄: основа starter'а (create-next-app з нуля / шаблон Cloudflare C3 + OpenNext / шаблони shadcn чи Next.js / open-source шаблони лендінгів) обирається за зовнішнім аналізом — промпт «starter-base-analysis» Олександр запускає в окремій сесії з веб-пошуком, звіт принесе в чат, у kit промпт не кладеться. Після звіту: картка №21 → «ок» → збірка starter'а в НОВІЙ сесії (контекст поточної перевантажений; усе потрібне — у BUILD.md і файлах kit'а). Відкриті питання картки: (1) прибрати override радіусів shadcn (`--radius-*` через calc) — пропозиція так; (2) Resend / Slack / Telegram / Brevo — звичайним fetch замість SDK — пропозиція так; (3) файли kit'а (CLAUDE.md, .claude/, scripts/) всередині starter'а + правило «змінив kit → синхронізуй starter» — пропозиція так; (4) сторінка thank-you на Basic: лишати (форма показує повідомлення на місці) чи видаляти на scaffold. Готується паралельно: GitHub підключено до Claude + порожній приватний репозиторій `landing-starter` (Template repository — галочку ставить Олександр наприкінці). · 2026-11-16 22:10: аналіз отримано (рішення «АНАЛІЗ ОСНОВИ STARTER'А»); збираємо В ЦІЙ сесії (Олександр обрав); у starter також wrangler.jsonc + open-next.config.ts (частина колишньої №22). Лишається питання (4) thank-you на Basic · 2026-11-16 22:45 ЗІБРАНО й перевірено (рішення «landing-starter ЗІБРАНО»); ⏳ лишилось: push у GitHub (встановити Claude GitHub App на репозиторій або архів + ручний push), галочка Template repository · 2026-11-17: ЗАВАНТАЖЕНО на GitHub — alexanderMartian/landing-starter (приватний), гілка main, коміт bb38fec, 61 файл; звірено клоном з GitHub. Галочку «Template repository» (Settings → General) ставить Олександр |
-| 22 | Скіл `/deploy` (Cloudflare Workers + OpenNext) | ✅ 2026-11-18 | ЗІБРАНО (рішення «ДЕПЛОЙ ЗІБРАНО»): kit — `project/dot-claude/skills/deploy/SKILL.md` (кроки 0–9, стан у рядку `Deploy:`), `references/client-messages.md` (3 англ. повідомлення клієнту), `references/troubleshooting.md` (ознака → причина → рішення; аналітика — не тут); starter напряму, коміт e3be12a — next.config.ts (правило живий/тестовий), lib/site-url.ts (`||`), lib/notify.ts (`[PREVIEW]`), wrangler.jsonc (workers_dev, preview_urls, keep_vars), .node-version (24), .env.example (`PRODUCTION_URL`); перевірено 5 імітованими збірками (ПК / тестова гілка / main без адреси / живий / помилкова змінна в дашборді). Узгоджено: project/CLAUDE.md, /landing, /seo-setup, landing-auditor, code-reviewer. Справжня перевірка на Cloudflare — на двох тестових проєктах Олександра (другий Cloudflare-акаунт як «клієнт») · раніше: з перевіркою за актуальними доками · 2026-11-16: лише Cloudflare; Cloudflare Pages + next-on-pages застаріли → Workers через @opennextjs/cloudflare; збірка на боці Cloudflare з GitHub (Git-інтеграція), а не на Windows; прев'ю-гілки ↔ NEXT_PUBLIC_ENV лише для production; перевірити, що буде з підключенням після transfer репозиторію клієнту; версія Node збірки · 2026-11-16: конфіги адаптера (wrangler.jsonc, open-next.config.ts, images binding) переїхали в starter (№21); тут лишається чеклист підключення Cloudflare-акаунта клієнта: запрошення учасником, Git-інтеграція до репозиторію замовлення, build-змінні для production і preview тригерів, домен / піддомен, секрети форми · 2026-11-17: стає СКІЛОМ `/deploy` (рішення «ДЕПЛОЙ = окремий скіл»), основа — звіт Fable про Cloudflare / аналітику / cookie-банер |
-| 23 | `KIT-TODO.md` 2.0 | ⬜ | перенести лише живі ⬜ з v1 |
-| 24 | `README.md` | 🔄 | пишеться В КІНЦІ, коли всі інструменти працюють (рішення 2026-11-15) · 2026-11-17: ПОЧАТО — README.md у корені kit'а з розділом «How it works» (прості англ. слова: GitHub — головне місце; новий чат; ПК + git pull; starter оновлює Claude; нове замовлення; одне правило) і таблицею «що де». Повний посібник (скіли, агенти, процес замовлення) — наприкінці збірки |
+| 6 | `project/dot-claude/settings.json` | ✅ 2026-11-15 | v1 + дозволи git/find/нових скриптів; deny без змін |
+| 7 | `scripts/section-check.mjs` | ✅ 2026-11-15 | v1 + 412, невідома властивість spec = issue, `copyUpdated`. Пізніше окремою карткою: uneven-wrap, hit-area ::after |
+| 8 | `scripts/visual-check.mjs` | ✅ 2026-11-15 | v1 + `--widths` + 412; 2560 свідомо не додано (розтяг ловить section-check) |
+| 9 | `scripts/lighthouse-summary.mjs` | ✅ 2026-11-15 | дослівна копія з v1 (Lighthouse 13) |
+| 10 | `scripts/spec-from-html.mjs` | ✅ 2026-11-15 | НОВИЙ: міряє HTML-референс → page.json / *.spec.json / *.png; формули = section-check; `--section`, `--force` |
+| 11 | `scripts/design-compare.mjs` | ✅ 2026-11-15 | `--offsets`, `--measure`, `--shots`; працює і без референса |
+| 12 | `_shared/references/` (breakpoints, responsive-patterns) | ✅ 2026-11-15 | копії з v1; «мобільний апдейт» змісту — окремою карткою пізніше |
+| 13 | `skills/landing/` (оркестратор v2) | ✅ 2026-11-15 | фази intake → scaffold → build → qa → done, перемикачі, дві дизайн-лінії; qa: visual-qa → /seo-setup → /analytics → /animate → auditor → reviewer; done → /deploy |
+| 14 | `skills/figma-import/` | ✅ 2026-11-15 | v1 + `_shared`, `copyUpdated`, 412, hero через `preload` |
+| 15 | `skills/html-import/` | ✅ 2026-11-15 | НОВИЙ: дзеркало figma-import для лінії B (розмітка референса, spec лише зі spec-from-html.mjs) |
+| 16 | `skills/seo-setup/` | ✅ 2026-11-15 | режими hygiene / full за перемикачем `SEO:`, fail-closed індексація |
+| 17 | `skills/animate/` | ✅ 2026-11-15 | v1 + tier за `Animations:`. Rich-рецепти (лічильники, progress bar) — окремою карткою перед першим rich-замовленням |
+| 18 | `skills/client-copy/` | ✅ 2026-11-15 | v1 + `copyUpdated` у spec і рядок у Decisions |
+| 19 | `agents/` (visual-qa, code-reviewer, landing-auditor) | ✅ 2026-11-16 | ширини +412; перевірки за перемикачами; reviewer звіряє з `## Conventions` |
+| 20 | `figma/mcp.json` | ✅ 2026-11-15 | копія v1 `.mcp.json` (figma-bridge); у kit'і без крапки, scaffold лінії A кладе як `.mcp.json` |
+| 21 | `landing-starter` (окремий репозиторій) | ✅ 2026-11-17 | template-репозиторій alexanderMartian/landing-starter (private): create-next-app + OpenNext, сторінки Privacy / 404 / thank-you, форми, файли kit'а всередині; перевірено (рішення «STARTER») |
+| 22 | Скіл `/deploy` | ✅ 2026-11-18 | `deploy/SKILL.md` (кроки 0–9, стан у `Deploy:`), `client-messages.md`, `troubleshooting.md`; starter: правило живий/тестовий, `[PREVIEW]`, wrangler.jsonc. Справжня перевірка — на тестових проєктах Олександра (рішення «ДЕПЛОЙ») |
+| 23 | `KIT-TODO.md` 2.0 | ⬜ | перенести лише живі ⬜ з v1 (потрібен файл v1 з диска D: — Олександр скидає або підключає папку) |
+| 24 | `README.md` | 🔄 | пишеться В КІНЦІ, коли всі інструменти працюють · 2026-11-17: ПОЧАТО — README.md у корені kit'а з розділом «How it works» (прості англ. слова: GitHub — головне місце; новий чат; ПК + git pull; starter оновлює Claude; нове замовлення; одне правило) і таблицею «що де». Повний посібник (скіли, агенти, процес замовлення) — наприкінці збірки; має посилатися на `tools/README.md`, не дублювати |
 | 25 | Процес re-pull (дизайн секції змінився після верстки) | ⬜ | спроєктувати цілісно: що зі spec (перенесення `copyUpdated`), з текстами після /client-copy, з закомміченим кодом; зараз у figma-import лише побіжні згадки re-pull |
 | 26 | Мульти-артборд: мобільний/планшетний макет як другий вимірюваний spec | ⬜ | зараз додаткові артборди — лише візуальний референс (цифри тільки на ширині десктопа); розширити spec до кількох фреймів (1920/360/…), spec-from-html і figma-import знімають кожен, section-check звіряє на своїй ширині. Брати в роботу з першим реальним замовленням із двома артбордами |
-| 27 | Багатосторінковість: додаткова сторінка за макетом | ⬜ | НОВА 2026-11-16: Premium (1 сторінка на вибір) і extra «Additional page $45». Зараз kit — одна сторінка (одна таблиця секцій, один page.json, section-check --page). Треба: таблиця секцій і page.json на кожну сторінку, figma-import/html-import/section-check з параметром сторінки. Типові Privacy/404/thank-you — НЕ тут, вони в starter (№21) |
-| 28 | Аналітика (Umami / GA4) + cookie-банер | ✅ 2026-11-20 | ЗІБРАНО (рішення «АНАЛІТИКА ЗІБРАНО»): kit — `project/dot-claude/skills/analytics/SKILL.md` (кроки 0–8: umami / ga4 / no), `references/snippets.md` (перевірений код), `references/troubleshooting.md` (ознака → причина → рішення); узгоджено: /landing (перемикачі, qa крок 3, done-чекліст), /deploy крок 8 + його troubleshooting, project/CLAUDE.md (Stack, Structure, правило CSP); starter напряму, коміт e454cfa — коментар у content/site.ts. Коміти kit: 2050417, 3bc230c, 89c32bb, e5858e2, c7caff4, 20f7445, bc41115 + цей. Перевірено в копії starter'а (typecheck, lint, build, браузер 360 px: тестова й імітована жива збірка). Справжня перевірка — на першому проєкті з Umami / GA4 · раніше: 2026-11-19 ПОЧАТО в чаті №22. ПЛАН ГРУПИ: 28.1 `project/dot-claude/skills/analytics/SKILL.md` (скіл `/analytics`, запуск у qa після /seo-setup) → 28.2 `analytics/references/snippets.md` (код: компонент Umami, consent default + банер + GA4, посилання «Cookie settings», типи window.umami / window.gtag) → 28.3 `analytics/references/troubleshooting.md` (зокрема «Umami з нулями», CSP-помилки доменів аналітики) → 28.4 узгодження: /landing (qa: крок /analytics; done-чекліст), /deploy крок 8 (відсилка сюди), project/CLAUDE.md → 28.5 BUILD.md. КАРТКА 28.1 (показана 19.11): umami — компонент зі скриптом (лише IS_PRODUCTION і є ID; data-domains = хост SITE_URL), CSP script-src + connect-src (cloud.umami.is, gateway.umami.is), подія `lead`, Privacy: «Umami, без cookies», банера немає; ga4 — vanilla-cookieconsent + GA4 basic consent mode (gtag.js лише після «Accept»; consent default у head лише на живому сайті), рівноцінні Accept all / Reject all, autoClear `_ga*`, onChange з відкликанням → reload, посилання «Cookie settings» у футері, CSP-рядки Google, подія `generate_lead`, Privacy: GA4, cookies `_ga`, Google, відкликання; no — нічого. ID не потрібен для роботи скіла (вписується в Cloudflare, /deploy крок 5); перевірка «візит з'явився» — /deploy крок 8. ПИТАННЯ (закрито 2026-11-20, відповіді — у рішенні «АНАЛІТИКА ЗІБРАНО»): (1) тексти банера — у content/site.ts мовою сайту, не в коді компонента; (2) подія заявки — у ContactForm одразу після успішної відправки, а не за відкриттям /thank-you; (3) GA4 — лише категорія «аналітика», без рекламних cookies (Google Ads — окреме завдання); (4) Privacy-текст скіл оновлює з `// PLACEHOLDER: review with the client` (не юридична порада); (5) vanilla-cookieconsent (лише ga4) — встановлювати лише після «так» Олександра в проєкті; (6) GA4 ЗАВЖДИ з банером, для клієнтів з будь-якої країни (19.11 Олександр: «чудово» — підтвердити): у США банер законом зазвичай не обов'язковий (закони штатів — opt-out; 12 із 20 вимагають поважати Global Privacy Control), але банер «нічого до згоди» захищає від позовів (CIPA) і виконує GPC; мінус — GA4 бачить лише тих, хто прийняв; гео-банер лише для ЄС — відхилено як складний; Umami (без банера) лишається типовим; (7) окрема подія для підписки на розсилку (`signup` / `sign_up`) при Newsletter ≠ no — так чи ні; (8) стиль банера — підлаштувати під токени сайту (кольори, шрифт, радіус) через CSS-змінні бібліотеки, чи лишити типовий. Довідка: ID — Umami «Website ID» (UUID; сайт у Umami можна додати будь-коли, навіть до запуску — домен там можна змінити пізніше, ID не змінюється; точні назви кнопок Umami не перевірено) / GA4 «Measurement ID» (G-…); NEXT_PUBLIC_, бо скрипт працює в браузері (не секрет); Build variables у Cloudflare · РОЗШИРЕНО 2026-11-18 (було «Cookie-банер, лише ga4»): перемикач `Analytics:` є, але скрипт Umami зараз ніхто не вставляє. Пропозиція — окремий скіл `/analytics` (як /seo-setup): umami → скрипт (лише на живому сайті, data-domains = хост); ga4 → GA4 basic consent mode + банер; домени аналітики в CSP окремими рядками; подія «заявка» (umami.track / gtag generate_lead) після успішної відправки; таблиця помилок аналітики («Umami з нулями», CSP-помилки доменів аналітики). Готові фрагменти коду — у звіті дослідження https://claude.ai/artifact/WxCkkSudn8F29UYrhCUbEW (розділи «Готові фрагменти», «Аналітика», «Consent Mode v2»); там же Umami Hobby = 1 сайт без команди → site ID дає клієнт. `/deploy` крок 8 після цього відсилає сюди · НОВА 2026-11-16: бібліотека vanilla-cookieconsent (MIT, без залежностей, без акаунта) + Google Consent Mode v2 (за замовчуванням denied, GA не вантажиться до згоди); посилання «налаштування cookies» у футері; при Umami банер не потрібен |
-| 29 | Оновлення landing-starter (планове) | ⬜ | НОВА 2026-11-17: раз на 1–2 місяці або перед замовленням, якщо давно не оновлювали: `pnpm up` (Next разом з @opennextjs/cloudflare), підтягнути зміни kit'а (CLAUDE.md, .claude/, scripts/), повторити перевірку збірки №21 (свіжий клон → typecheck/lint/build → cf:build + розмір Worker'а → workerd) → коміт у шаблон. Оформити як скіл або чеклист. Альтернативу «генерувати starter щоразу заново» відхилено: свіжі версії ламають несподівано (cacheComponents, typegen), код щоразу інший (повернулись би баги honeypot / Slack), дорого; шаблон + pnpm-lock = однакові перевірені версії · 2026-11-17: перший крок — `node tools/sync-starter.mjs <клон>` (№30) |
-| 30 | Синхронізація kit → landing-starter (`tools/sync-starter.mjs`) | ✅ 2026-11-17 | Скрипт у корені kit'а, нікуди не копіюється; лише вбудовані модулі Node, Windows і Linux. `node <kit>/tools/sync-starter.mjs <клон starter'а>` — звіт (+ додано / ~ змінено / - видалено) і синхронізація; `--check` — лише звіт, код виходу 1, якщо є різниця. Правила: CLAUDE.md, .gitattributes; дзеркало project/dot-claude → .claude і project/scripts/*.mjs → scripts/ (зайві файли видаляються, порожні теки теж); .claude/settings.local.json не чіпається; різниця лише в CRLF/LF — не зміна; відмова, якщо ціль без package.json або всередині kit'а; для клієнтського проєкту (package name ≠ landing-starter) — позначка в заголовку. Перевірено на справжньому клоні: синхронний стан, змінений / доданий / видалений файл, CRLF, settings.local.json, scripts, захисти. Цикл на ПК: `git pull` → скрипт → `pnpm lint; pnpm typecheck` → commit → push. Скіл /kit-sync — за потреби пізніше · 2026-11-17: ІНСТРУКЦІЯ для людини — `tools/README.md` (англ., прості слова: що синхронізується, разове налаштування на ПК, цикл з поясненням команд, --check, свіжий kit у поточне замовлення, чат-сесія, типові помилки). README kit'а (№24) має посилатися на неї, не дублювати |
-| 31 | Kit на GitHub (`landing-claude-kit`) | ✅ 2026-11-17 | Олександр: git init → push; Claude: звірено 27 файлів з диском. Чат-сесії працюють з kit'ом через GitHub (рішення «KIT НА GITHUB»). Обидва репозиторії private з 17.11 |
-| 32 | Автосинхронізація kit → starter (GitHub Actions) | ✅ 2026-11-17 | `.github/workflows/sync-starter.yml` у kit'і: push у main зі змінами `project/**` (або tools/sync-starter.mjs, або сам workflow) → checkout kit + starter (секрет STARTER_TOKEN: fine-grained, лише landing-starter, Contents + Pull requests RW, ~1 рік — при auth-помилці замінити) → sync-starter.mjs → якщо є зміни: pnpm install/lint/typecheck → ОДИН PR у starter (гілка kit-sync, перебудовується з main щоразу, тож показує повну різницю; зміни накопичуються) → Олександр мерджить, коли група карток завершена (варіант б: lint/typecheck не перевіряють зміст markdown-скілів і ловлять лише код; PR не пускає напівготовий kit у шаблон). Якщо вже синхронно — відкритий PR закривається сам. Кнопка Run workflow (workflow_dispatch). actions/checkout@v6, setup-node@v6, PR через вбудований gh. Ручний шлях (№30) — запасний. Інструкція — tools/README.md · ПЕРЕВІРЕНО 2026-11-17: перший запуск впав без секрету (`Input required and not supplied: token` — секрет треба додати саме в landing-claude-kit, назва рівно STARTER_TOKEN); після додавання — тестовий файл у kit → PR #1 у starter (1 файл, звіт, lint/typecheck ✓) → файл прибрано → PR закрито автоматично без merge, гілку видалено, main starter'а не змінювався. Журнали запусків читаються через `gh api repos/alexanderMartian/landing-claude-kit/actions/runs` |
+| 27 | Багатосторінковість: додаткова сторінка за макетом | ⬜ | Premium (1 сторінка на вибір) і extra «Additional page $45». Зараз kit — одна сторінка (одна таблиця секцій, один page.json, section-check --page). Треба: таблиця секцій і page.json на кожну сторінку, figma-import/html-import/section-check з параметром сторінки. Типові Privacy/404/thank-you — НЕ тут, вони в starter (№21) |
+| 28 | Скіл `/analytics` (Umami / GA4 + cookie-банер) | ✅ 2026-11-20 | `analytics/SKILL.md`, `snippets.md` (перевірений код), `troubleshooting.md`; узгоджено /landing, /deploy, project/CLAUDE.md; starter e454cfa. Перевірено в копії starter'а; справжня перевірка — на першому проєкті з Umami / GA4 (рішення «АНАЛІТИКА») |
+| 29 | Оновлення landing-starter (планове) | ⬜ | раз на 1–2 місяці або перед замовленням, якщо давно не оновлювали: `pnpm up` (Next разом з @opennextjs/cloudflare), повторити перевірку збірки (рецепт — «Нотатки → Starter»: свіжий клон → typecheck/lint/build → cf:build + розмір Worker'а → workerd) → коміт у шаблон. Оформити як скіл або чеклист. Файли kit'а в starter приходять самі (PR kit-sync, №32). Альтернативу «генерувати starter щоразу заново» відхилено: свіжі версії ламають несподівано (cacheComponents, typegen), код щоразу інший (повернулись би баги honeypot / Slack), дорого; шаблон + pnpm-lock = однакові перевірені версії |
+| 30 | `tools/sync-starter.mjs` (ручна синхронізація kit → starter) | ✅ 2026-11-17 | скрипт у корені kit'а: звіт + синхронізація, `--check`; правила — масив RULES; інструкція — `tools/README.md`. Тепер запасний шлях (основний — №32) |
+| 31 | Kit на GitHub | ✅ 2026-11-17 | alexanderMartian/landing-claude-kit (private); чат-сесії працюють через GitHub (рішення «GITHUB») |
+| 32 | Автосинхронізація kit → starter (GitHub Actions) | ✅ 2026-11-17 | `.github/workflows/sync-starter.yml`: push зі змінами `project/**` → один PR у starter (гілка kit-sync, перебудовується з main); секрет STARTER_TOKEN у landing-claude-kit (fine-grained, лише landing-starter, ~1 рік — при auth-помилці замінити); журнали — `gh api repos/alexanderMartian/landing-claude-kit/actions/runs` |
+| 33 | Стиснення `BUILD.md` (архів історії) | ✅ 2026-11-20 | повна історія — `docs/build-archive.md` (знімок 2026-11-20 дослівно); тут лише чинний стан; правило архіву — у шапці |
 
-| 33 | Стиснення `BUILD.md` (архів історії) | ⬜ | НОВА 2026-11-19: робиться В КІНЦІ збірки, поруч із README (№24), або раніше, якщо файл стане незручним. Журнал росте (примітки №21, №22 — цілі абзаци історії), а кожна сесія читає його повністю. У `BUILD.md` лишити: шапку, чергу (статус + 1–2 рядки на картку), ЧИННІ рішення коротко (без «→ ЗМІНЕНО»-ланцюжків), живі нотатки. Повну історію закритих карток і змінених рішень — дослівно в архів (напр. `docs/build-archive.md`), куди сесія заглядає лише за потреби; у `BUILD.md` — посилання на нього. Нічого не губити: архів = перенесення, не переписування |
+### Рекомендований порядок (2026-11-20)
+1. **№23** `KIT-TODO.md` — малий; потрібен файл v1 з D:.
+2. **№29** планове оновлення starter'а — до наступного реального замовлення.
+3. **№25** re-pull — бажано до перших замовлень (клієнти часто міняють дизайн).
+4. **№27** багатосторінковість — перед тим, як продавати Premium / «Additional page».
+5. **№26** мульти-артборд — разом із першим замовленням, де два артборди.
+6. **№24** `README.md` — останнім, коли все інше готове.
 
-## Прийняті рішення
+## Прийняті рішення (чинні)
 
-- 2026-11-15 — README пишеться останнім; роль «карти під час побудови» виконує BUILD.md.
-- 2026-11-15 — процес: файл за файлом, кожен через картку й акцептацію; «перенесення без змін» скасовано.
-- 2026-11-15 — дві дизайн-лінії зі спільним ядром: A `figma` (Figma MCP Bridge, як у v1) і B `claude-design`
-  (HTML-референс; числа для section-check дає spec-from-html.mjs). Відрізняється лише джерело spec/референсу.
-- 2026-11-15 — пакетний шар = дані, не форки: packages.md + поле Package у CLAUDE.md + логіка у /landing;
-  окремих скілів/шаблонів під Basic/Standard/Premium не буде.
-- 2026-11-16 — уточнення пакетного шару: Package = лише назва угоди (Basic | Standard | Premium | custom | portfolio);
-  скіли й агенти читають ШІСТЬ перемикачів у шапці CLAUDE.md: SEO (hygiene|full), Animations (standard|rich),
-  Newsletter (сервіс|no), Analytics (yes|no), CMS (no|sanity), Support (no|14 days). Виняток: Package: portfolio
-  лишає JSON-LD = WebSite. Intake: коли packages.md є — бере з нього значення за замовчуванням; поки його нема
-  (або пакет custom) — питає шість перемикачів окремо. Дає кастомні замовлення без правок kit'а.
-- 2026-11-16 — ✅ ЗАКРИТО (було ⏳ «сервіс аналітики не обрано»): Analytics = umami | ga4 | no. Umami — за
-  замовчуванням (без cookies, банер не потрібен, клієнт дає site ID); GA4 — лише на запит клієнта і ТІЛЬКИ разом
-  із cookie-банером (vanilla-cookieconsent + Consent Mode v2, GA не вантажиться до згоди) — картка №28
-  (→ зібрано 2026-11-20, див. «АНАЛІТИКА ЗІБРАНО»).
-- 2026-11-16 — гіг Fiverr у фінальному стані → дані в `project/dot-claude/skills/landing/references/packages.md`
-  (картка №4); розділ «Пакети Fiverr» нижче замінено посиланням. Наслідки для kit'а:
-  Newsletter = brevo (+ welcome email/autoresponder у кабінеті Brevo) | other | no — Mailchimp прибрано;
-  Support = no | 30 days; Animations = standard у ВСІХ пакетах (rich — лише на запит у custom);
-  кнопка месенджера = whatsapp | telegram | phone | no (рядок Messenger: у шапці);
-  хостинг — ЛИШЕ Cloudflare на акаунті клієнта (Netlify і «інший хостинг» прибрано; intake хостинг не питає);
-  Privacy Policy і 404 — у всіх пакетах, thank-you — Standard+ (шаблони в starter, №21);
-  додаткова сторінка за макетом (Premium / extra $45) — картка №27.
-- 2026-11-16 — АНАЛІЗ ОСНОВИ STARTER'А (зовнішній звіт, Fable, з веб-пошуком; звірено в чаті з поправками):
-  основа = чистий create-next-app + @opennextjs/cloudflare, доданий вручну за офіційним гайдом OpenNext; готові
-  шаблони лендінгів (Launch UI, Velora UI, shadcn-landing-page, Mainline) — лише довідник секцій, не основа;
-  next-forge — завеликий; C3 (create-cloudflare) — у перехідному стані (дефолт зміщується на vinext).
-  Закрито: override радіусів shadcn (--radius-* через calc) прибрати, --radius лишити токеном; Resend/Slack/
-  Telegram/Brevo — лише fetch (lib/notify.ts, таймаут, fail-closed), без SDK (ліміт Worker'а 3 МБ на Free →
-  ЗМІНЕНО 2026-11-18: ліміт тепер 64 МіБ без стиснення; правило лишається заради швидкого старту Worker'а);
-  файли kit'а (CLAUDE.md, .claude/, scripts/) — всередині starter'а.
-  Нові правила (в шаблон CLAUDE.md разом зі starter'ом): НЕ створювати middleware.ts / proxy.ts (OpenNext ще не
-  підтримує proxy.ts; заголовки — через next.config); НЕ вмикати cacheComponents / "use cache"; іконки соцмереж —
-  власний components/SocialIcons.tsx з вшитими SVG (Simple Icons), НЕ lucide (Lucide прибрав брендові лого);
-  next >= 16.2.3, оновлювати разом з @opennextjs/cloudflare; CSP у next.config — список-константа з коментарем
-  до кожного сервісу (скіли додають домени, не ламаючи решти).
-  Поправки до звіту: картинки — IMAGES binding у wrangler.jsonc БЕЗ custom loader'а (loader вимагає Cloudflare
-  Images на зоні = власний домен, а гіг дозволяє безкоштовний піддомен); у локальному `pnpm dev` картинки мають
-  віддаватися звичайно (section-check / visual-check) — перевірити при збірці. Cookie-банер і vanilla-cookieconsent
-  НЕ в starter (лише при Analytics: ga4 — №28; інакше невикористана залежність у кожному проєкті). Скрипти:
-  наші dev/build/prod/typecheck/format/qa:visual/qa:lh лишаються + check:size (збірка OpenNext — у CI/Cloudflare,
-  не на Windows). Fail-closed SEO працює штатно: у Workers Builds окремі build-змінні для production- і
-  preview-тригерів (→ ЗМІНЕНО 2026-11-18: ХИБНО — набір build-змінних один на всі гілки; живий/тестовий вирішує
-  next.config.ts, див. «ДЕПЛОЙ ЗІБРАНО»). Free-ліміти клієнта (100k запитів/день, статика безлімітна, 3000 хв збірок) — з запасом.
-- 2026-11-17 — уточнення до збірки starter'а: картинки в `pnpm dev` ПЕРЕВІРЕНО під час збірки 16.11 (тестова сторінка:
-  `/_next/image` віддав AVIF потрібної ширини) — пункт «перевірити при збірці» з рішення «АНАЛІЗ ОСНОВИ» ЗАКРИТО;
-  section-check / visual-check працюють як раніше.
-- 2026-11-17 — KIT НА GITHUB: https://github.com/alexanderMartian/landing-claude-kit (імпорт Олександра, коміт 3e5abd7,
-  27 файлів — звірено з диском). Варіант (а): ЧАТ-СЕСІЇ ЗМІНЮЮТЬ KIT ЧЕРЕЗ GITHUB — add_repo (access push) → clone →
-  зміни → коміт (одна картка = один коміт, з рядками авторства) → push. Міст до D: для запису kit'а більше НЕ
-  використовується (лише читати, якщо щось є тільки на диску). Олександр: перед роботою на ПК — `git pull` у
-  D:\ClaudeSettings\landing-claude-kit-2; власні правки на диску — commit + push, щоб чат-сесії їх бачили. НЕ змішувати:
-  запис через міст + push на GitHub = конфлікт версій. Синхронізація зі starter'ом теж без моста: клон kit'а + клон
-  starter'а → `node landing-claude-kit/tools/sync-starter.mjs <клон starter'а>` → lint/typecheck → push starter.
-  ВИДИМІСТЬ: обидва репозиторії зроблено PRIVATE 2026-11-17 (до того були public; секретів не було). Перевірено після
-  зміни: читання обох і push у kit працюють.
-- 2026-11-17 — ДЕПЛОЙ = окремий скіл `/deploy` (картка №22): конфіги (wrangler.jsonc, open-next.config.ts, пакети)
-  лишаються в starter'і — Cloudflare збирає з репозиторію, вони потрібні до першого push і однакові для всіх;
-  ПРОЦЕДУРУ веде скіл: ім'я Worker'а (name + self-reference; прибрано зі scaffold), акаунт клієнта, Git-підключення,
-  змінні production / preview, домен, перевірка живого сайту. `/landing` у done пропонує `/deploy`. Worker і збірка
-  живуть в акаунті КЛІЄНТА з першого дня (без перенесення); відкрите питання — чи можна підключити приватний
-  GitHub-репозиторій Олександра до Worker'а в чужому акаунті (дослідження Fable 17.11); якщо ні — прев'ю в акаунті
-  Олександра, на здачу Worker в акаунті клієнта. Деталі — після звіту. → ЗАКРИТО 2026-11-18: можна (учасник акаунта
-  підключає GitHub-акаунти/організації, до яких має доступ), але Cloudflare радить «один GitHub-акаунт → один
-  Cloudflare-акаунт» → GitHub-організація на клієнта (див. «ДЕПЛОЙ ЗІБРАНО»).
-- 2026-11-20 — АНАЛІТИКА ЗІБРАНО (№28), основа — той самий звіт дослідження + перевірка. Скіл `/analytics` у qa
-  після `/seo-setup` (лише коли `Analytics:` не `no`). Рішення Олександра: (1) тексти банера — `content/site.ts`
-  мовою сайту; (2) подія `lead` — у ContactForm після успішної відправки, не за /thank-you (аналітика лише в
-  Standard / Premium); (3) GA4 — лише категорія Analytics, рекламні параметри завжди denied, Google Ads — окреме
-  завдання; (4) Privacy — скіл сам дописує розділ про аналітику з `// PLACEHOLDER: review with the client`;
-  (5) vanilla-cookieconsent — лише при ga4 і лише після «так» Олександра; (6) GA4 завжди з банером, для будь-якої
-  країни; (7) окрема подія `newsletter_signup` (не `sign_up` — у GA4 це реєстрація акаунта) при Newsletter ≠ no;
-  (8) стиль банера — CSS-змінні бібліотеки → токени сайту, «Accept all» / «Reject all» однакові; (А) банер видно в
-  усіх збірках (ПК, прев'ю, живий), gtag.js — лише на живому після «Accept»; (Б) одна функція
-  `lib/analytics.ts` → `trackEvent()`, форми не звертаються до Umami / Google напряму. Поправки до звіту
-  (перевірка 2026-11-20: пакет vanilla-cookieconsent 3.3.0, сторінка Google про CSP, changelog Umami, запуск у
-  копії starter'а): CSP GA4 = script `*.googletagmanager.com`, img `*.google-analytics.com *.googletagmanager.com`,
-  connect `*.google-analytics.com *.analytics.google.com *.googletagmanager.com` (у звіті бракувало
-  `*.analytics.google.com`, а `*.google.com` — лише для Google Signals, який не вмикаємо); `respectGpc: true` (GPC →
-  без банера); `autoClear.reloadPage` замість ручного reload; бібліотека ховає банер від автоматичних браузерів
-  (`hideFromBots`) → банер перевіряється лише руками; бібліотека ставить необхідний cookie `cc_cookie` (6 міс.) →
-  згадано в Privacy; «домен CSP окремим рядком» було неточно → «дописати в рядок директиви з коментарем над
-  ним» (виправлено в /analytics, /deploy troubleshooting, project/CLAUDE.md).
-- 2026-11-18 — ДЕПЛОЙ ЗІБРАНО (№22), основа — звіт дослідження https://claude.ai/artifact/WxCkkSudn8F29UYrhCUbEW:
-  · Репозиторій замовлення — у безкоштовній GitHub-ОРГАНІЗАЦІЇ клієнта (Use this template → Owner = організація),
-    GitHub App Cloudflare ставиться на організацію, Only select repositories. Здача коду = клієнт стає Owner
-    організації (без transfer). Альтернативу GitHub Actions + API-токен клієнта відхилено (більше налаштувань).
-  · ЖИВИЙ / ТЕСТОВИЙ вирішує збірка в next.config.ts: живий лише коли Cloudflare (WORKERS_CI=1) збирає `main`
-    (WORKERS_CI_BRANCH) І задано build-змінну PRODUCTION_URL; ключ `env` вшиває NEXT_PUBLIC_ENV і NEXT_PUBLIC_SITE_URL
-    і перекриває будь-що з дашборду; на ПК нічого не підставляє (.env.local як раніше). Причина: у Workers Builds
-    один набір build-змінних на всі гілки. PRODUCTION_URL вписується ЛИШЕ в день запуску (домен уже відкривається) —
-    до того workers.dev-прев'ю закрите від Google. Назва PRODUCTION_URL, бо SITE_URL — константа в lib/site-url.ts.
-  · Тестові збірки позначають заявки `[PREVIEW]` (lib/notify.ts) — прев'ю працюють з production-секретами.
-  · Прев'ю гілок — Version URLs (Preview command `opennextjs-cloudflare upload`), НЕ Worker Previews (бета 22.09.2026:
-    без production-секретів, self-reference веде в production).
-  · `/deploy` можна запускати одразу після scaffold (кроки 0–6: клієнт бачить прогрес за посиланням без логіну);
-    кроки 7–9 — запуск і здача. Стан — рядок `Deploy:` у шапці CLAUDE.md (not started | named | invited | connected |
-    preview | live | handed over); `/landing` щоразу показує його одним рядком.
-  · Запуск: домен (а) на Cloudflare / (б) в іншого реєстратора — зберегти MX/SPF/DKIM, змінити nameservers / (в) лише
-    workers.dev; www → корінь; PRODUCTION_URL; `workers_dev: false` на власному домені (без другої копії в Google).
-    Перевірка Google (`site:`) — через ≥ 7 днів після запуску.
-  · Здача: клієнт перевипускає API-токен збірок (створений від імені Олександра), тестовий push; Олександр виходить з
-    акаунта після вікна підтримки; клієнту — назви секретів і в чиїх акаунтах випущені.
-  · Ліміт Worker'а — 64 МіБ без стиснення на всіх планах з 04.09.2026 (перевірено в changelog Cloudflare 18.11).
+Історія змін і причини — `docs/build-archive.md`.
+
+**Процес збірки kit'а**
+- Файл за файлом, кожен через картку й «ок»; «перенесення без змін» скасовано. README — останнім, роль карти
+  під час збірки виконує цей файл.
+- Кожне правило живе в ОДНОМУ файлі; канон конвенцій — шаблон `project/CLAUDE.md`, агенти й скіли посилаються на нього.
+- У kit'і конфіг-папка — `project/dot-claude/` (віддалені інструменти не пишуть у `.claude`), у проєкті — `.claude/`;
+  так само `figma/mcp.json` → `.mcp.json`.
+- GITHUB (2026-11-17): kit і starter — private-репозиторії на GitHub; чат-сесії змінюють kit лише через GitHub
+  (add_repo push → clone → коміт → push). Міст до D: лише для читання; НЕ змішувати запис через міст і push.
+  На ПК — `git pull` перед роботою, власні правки — commit + push.
+- Змінив файл kit'а, копія якого є в starter'і → нічого вручну: PR kit-sync (№32), Олександр мерджить після групи.
+  Проєкти, вже створені з шаблону, не оновлюються (потрібну правку — вручну в поточне замовлення).
+
+**Пакети й перемикачі**
+- Пакетний шар = дані, не форки: `packages.md` + шапка `CLAUDE.md` + логіка `/landing`. `Package:` — лише назва
+  угоди (Basic | Standard | Premium | custom | portfolio); скіли й агенти читають ШІСТЬ перемикачів:
+  SEO (hygiene | full), Animations (standard | rich), Newsletter (brevo | other | no), Analytics (umami | ga4 | no),
+  CMS (no | sanity — ще не реалізовано), Support (no | 30 days). Виняток: `portfolio` → JSON-LD = WebSite.
+- Intake (перша фаза `/landing`): бере значення за замовчуванням з `packages.md`; custom — питає перемикачі окремо.
+  Хостинг не питає (завжди Cloudflare). Джерел дизайну два: figma | claude-design (клієнт без макета → Олександр
+  сам робить дизайн у Claude Design ДО `/landing`). Ліміту секцій нема — їх фіксує погоджений макет.
+- Гіг Fiverr — у `packages.md` (Basic $80 / Standard $130 / Premium $250; змінювати лише там і через «ок»).
+  Animations = standard у всіх пакетах (rich — лише на запит, custom). Privacy і 404 — у всіх пакетах,
+  thank-you — Standard+. Додаткова сторінка — №27.
+- Відкрито: стандартний список Fiverr Requirements-питань (назва бізнесу, адреса, години, телефон, соцмережі,
+  ціни / меню, головна дія) → у `packages.md`; відповіді йдуть у шапку `CLAUDE.md` і `content/site.ts`.
+- Login / sign-in не входить у лендінг-пакети (окремий гіг «React/Next.js Tasks»).
+
+**Дизайн-лінії й перевірка верстки**
+- Дві лінії зі спільним ядром: A `figma` (Figma MCP Bridge) і B `claude-design` (HTML-референс у
+  `design/reference.html`; числа для section-check дає spec-from-html.mjs). Відрізняється лише джерело spec.
+- Лінія B: референс розмічається ЛИШЕ додаванням id / data-spec (бекап `reference.orig.html`, diff = лише атрибути);
+  spec — завжди продукт spec-from-html.mjs, ручні правки JSON заборонені; референс цілком читається раз, далі —
+  фрагменти + /clear; зовнішні картинки → `public/images/<id>/` (ліцензія — у звіті); шрифти — next/font/google,
+  інші — питати.
+- `copyUpdated`: /client-copy маркує переписані секції в spec + рядок у Decisions; section-check для них пропускає
+  текст-мапу і показує великий pixel diff як info; геометрія й layout-правила — завжди. Єдина санкціонована правка spec.
+- Hero (LCP) картинка — проп `preload` (у Next 16 замість `priority`); не `loading="eager"` + `fetchPriority`.
+- Анімації: `/animate` ОБОВ'ЯЗКОВИЙ у qa (після visual-qa, не під час верстки); done перевіряє анімації.
+  Hero-інтро (анімація першого екрана) виключено з rich — лише як виняток із записом у Decisions.
+
+**SEO**
+- `/seo-setup` за перемикачем `SEO:`: hygiene (title, description, favicon, lang, robots-захист прев'ю) | full
+  (+ OG / Twitter, sitemap, canonical, JSON-LD, ключові фрази, Search Console). Позиції в Google не гарантуються.
+- Ключові фрази — два шари: метадані (робить seo-setup) і видимий текст (seo-setup лише пропонує таблицею, виконання —
+  через /client-copy; alt можна правити прямо). 1–2 природні входження, без стафінгу; на лінії B фрази — ДО дизайну.
+- NAP на сайті = Google Business Profile символ у символ; FAQPage — лише з реальної FAQ-секції; ЗАБОРОНА
+  aggregateRating / Review markup із власних відгуків; off-page — поза скілом і пакетами.
+
+**Starter і стек**
+- STARTER (№21, 2026-11-16): template-репозиторій landing-starter; на замовлення — «Use this template» (незалежна копія).
+  Основа — чистий create-next-app + @opennextjs/cloudflare за гайдом OpenNext (готові шаблони лендінгів — лише довідник
+  секцій). У starter'і: сторінки Privacy / 404 / thank-you, форма, розсилка (Brevo), файли kit'а (CLAUDE.md, .claude/,
+  scripts/). Аналітика й cookie-банер — НЕ в starter'і (ставить `/analytics` за перемикачем).
+- Правила зі збірки (вшито в `project/CLAUDE.md`): без middleware.ts / proxy.ts; без cacheComponents / "use cache" / edge;
+  зовнішні сервіси — лише `fetch` у `lib/notify.ts` (без SDK — швидкий старт Worker'а); CSP — список у next.config.ts
+  з коментарем до кожного сервісу, `'unsafe-eval'` лише в dev; typecheck = `next typegen && tsc`; honeypot — м'яка
+  валідація + фальшивий успіх; Slack — екранування `& < >`; іконки соцмереж — SocialIcons (Simple Icons), не lucide;
+  next ≥ 16.2.3 разом з @opennextjs/cloudflare; override радіусів shadcn прибрано (`--radius` — токен);
+  CLAUDE.md і AGENTS.md — у .prettierignore.
+- Картинки: IMAGES binding у wrangler.jsonc БЕЗ custom loader'а (працює і на безкоштовному піддомені); у `pnpm dev`
+  віддаються звичайно (перевірено).
+- Версії на збірці starter'а (2026-11-16): next 16.4.6, react 19.3, tailwind 4.3, @opennextjs/cloudflare 1.20.17,
+  wrangler 4.163, zod 4.6, motion 14, lucide-react 1.73 (база для №29).
+- Інтеграції: форма — FORM_PROVIDER = resend | slack | telegram (+ other вручну); розсилка — Brevo (+ other);
+  кнопка месенджера — whatsapp | telegram | phone | no; Calendly / Maps — задокументовані embed-модулі, не код starter'а.
+
+**Хостинг і деплой**
+- Хостинг — ЛИШЕ Cloudflare на акаунті клієнта (Workers + OpenNext; збірка на боці Cloudflare з GitHub, не на Windows).
+- ДЕПЛОЙ (№22, 2026-11-18), процедуру веде скіл `/deploy`, конфіги — у starter'і:
+  · репозиторій замовлення — у безкоштовній GitHub-організації клієнта (Owner = організація); GitHub App Cloudflare —
+    на організацію, Only select repositories; здача коду = клієнт стає Owner організації (без transfer);
+  · живий / тестовий вирішує next.config.ts: живий лише коли Cloudflare (WORKERS_CI=1) збирає `main` І задано
+    build-змінну PRODUCTION_URL (вписується лише в день запуску); NEXT_PUBLIC_ENV / NEXT_PUBLIC_SITE_URL у дашборд не
+    вписувати; тестові збірки позначають заявки `[PREVIEW]`;
+  · прев'ю гілок — Version URLs (`opennextjs-cloudflare upload`), не Worker Previews (бета);
+  · `/deploy` можна почати одразу після scaffold; стан — рядок `Deploy:` (not started | named | invited | connected |
+    preview | live | handed over);
+  · запуск: домен на Cloudflare / в іншого реєстратора (зберегти MX / SPF / DKIM) / лише workers.dev; www → корінь;
+    `workers_dev: false` на власному домені; перевірка Google (`site:`) — через ≥ 7 днів;
+  · здача: клієнт перевипускає API-токен збірок, тестовий push; Олександр виходить з акаунта після вікна підтримки;
+  · ліміт Worker'а — 64 МіБ без стиснення на всіх планах (з 04.09.2026); Free-ліміти клієнта — з запасом;
   · Fiverr: у повідомленнях клієнту — лише пошта для запрошення в Cloudflare; правила обміну контактами звірити перед
     першим реальним замовленням.
-- 2026-11-17 — `/animate` ОБОВ'ЯЗКОВИЙ у qa (анімації продані в усіх пакетах; було «optional»); додається після
-  visual-qa, не під час верстки (section-check порівнює статичні скриншоти); done перевіряє анімації.
-- 2026-11-16 — landing-starter ЗІБРАНО (№21) і перевірено в чаті: свіжий клон → typecheck/lint/build ✓; dev: сторінки,
-  форма (без ключів 500, погані дані 400, honeypot — фальшивий 200), реальна доставка в тестовий Slack ✓, 360 px у браузері ✓;
-  OpenNext-збірка ✓, Worker 1 095 КБ gzip із 3 МБ (~36%); у workerd: сторінки, форма, заголовки, noindex без production ✓;
-  картинки через IMAGES binding без loader'а і без зони ✓ (AVIF). Версії: next 16.4.6, react 19.3, tailwind 4.3,
-  @opennextjs/cloudflare 1.20.17, wrangler 4.163, zod 4.6, motion 14, lucide-react 1.73.
-  Знахідки збірки (вже враховано): (1) create-next-app 16.4 сам вмикає cacheComponents + partialPrefetching — вимкнено;
-  (2) `tsc` на чистому клоні падає без `next typegen` (LayoutProps) → typecheck = `next typegen && tsc --noEmit`;
-  (3) CSP блокує eval React у dev → 'unsafe-eval' ЛИШЕ в dev (інакше visual-check бачить помилку консолі на кожній сторінці);
-  (4) honeypot у Zod як max(0) видавав бота (400) → валідація м'яка, обробник відповідає фальшивим успіхом;
-  (5) Slack парсить <…> у text (<!channel>) → екранування & < > у notify.ts; (6) реєстр ui.shadcn.com з чат-середовища
-  недоступний → компоненти взято з GitHub shadcn-ui/ui, стиль new-york-v4 (Radix), components.json = new-york
-  (дефолт shadcn зараз Base UI / «nova»; new-york офіційно підтримується); (7) LinkedIn немає в Simple Icons (прибрано на
-  вимогу бренду) → у SocialIcons 5 мереж (+ WhatsApp/Telegram для кнопки), LinkedIn — вручну з brand-сторінки за потреби;
-  (8) Prettier переформатовував CLAUDE.md (таблицю статусу) → CLAUDE.md і AGENTS.md у .prettierignore.
-  ПРАВИЛО: змінив файл kit'а, копія якого є в starter'і (див. «Нотатки → Starter і міст») → онови цю копію в
-  landing-starter; синхронізація ПАКЕТОМ через картку №30, не після кожного файла. Проєкти, вже створені з шаблону,
-  не оновлюються (потрібну правку в поточне замовлення — вручну).
-  Push у GitHub: репозиторій alexanderMartian/landing-starter (приватний, порожній) підключено на читання; запис
-  відхилено — Claude GitHub App не встановлений для репозиторію. Starter закомічено локально в чат-середовищі.
-- 2026-11-16 — схема репозиторіїв: landing-starter — template-репозиторій на GitHub Олександра; на кожне
-  замовлення — новий репозиторій кнопкою «Use this template» (незалежна копія; оновлення starter'а старих
-  проєктів не чіпають); Олександр клонує його і верстає в ньому. Клієнт має лише Cloudflare-акаунт і запрошує
-  Олександра учасником; Cloudflare підключається до репозиторію замовлення і сам збирає сайт після push
-  (Workers + OpenNext; збірка на Linux у Cloudflare обходить проблеми OpenNext з Windows). Передача коду
-  клієнту — за бажанням наприкінці (transfer репозиторію), Cloudflare тоді, ймовірно, перепідключити — №22.
-  → ЗМІНЕНО 2026-11-18: репозиторій замовлення — в GitHub-організації клієнта, передача = клієнт стає Owner
-  організації, перепідключення не потрібне (рішення «ДЕПЛОЙ ЗІБРАНО»).
-- 2026-11-15 — кожне правило живе в ОДНОМУ файлі; канон конвенцій — шаблон project/CLAUDE.md,
-  агенти та скіли посилаються на нього.
-- 2026-11-15 — хостинг клієнтських сайтів: Netlify або Cloudflare, без Vercel; seo-setup — хостинг-агностичний
-  (явний SITE_URL + одна env «production»). → ЗМІНЕНО 2026-11-16: лише Cloudflare (seo-setup лишається агностичним).
-- 2026-11-15 — login/sign-in (авторизація) НЕ входить у лендінг-пакети: це гіг «React/Next.js Tasks»
-  з окремим кошторисом.
-- 2026-11-15 — інтеграції: форма-лід через один route handler з FORM_PROVIDER env (Resend | Telegram);
-  розсилка через app/api/subscribe (Mailchimp, Resend Audiences; інші — за запитом); Calendly/Maps —
-  задокументовані embed-модулі, не код у starter'і.
-- 2026-11-15 — starter-репозиторій замість create-next-app на кожне замовлення; у ньому вирішити
-  shadcn radius-override (видалити override або зафіксувати правило мапінгу радіусів на реальні токени).
-- 2026-11-15 — у kit-папці конфіг-папка зберігається як `project/dot-claude/` (віддалені інструменти Claude
-  не можуть писати в папки `.claude`); інсталяція копіює її в проєкт як `.claude\`. Відповідно всі шляхи
-  skills/agents у черзі читаються як `project/dot-claude/...`.
-- 2026-11-15 — intake (нова перша фаза /landing): ОДНИМ повідомленням питає назву клієнта/проєкту, пакет,
-  джерело дизайну (figma | claude-design | references), мову сайту, бекенд форми, хостинг, головну CTA —
-  і сам заповнює шапку CLAUDE.md.
 
-- 2026-11-15 — анімації по пакетах: Basic = стандартний CSS-пакет /animate (stagger входить, він безкоштовний);
-  Standard/Premium = + rich-меню (лічильники, паралакс, scroll-ефекти, Motion-інтерактиви через LazyMotion + m).
-  Hero-інтро (анімація першого екрана при завантаженні) ВИКЛЮЧЕНО з rich — конфліктує з правилом «перший екран
-  не анімується» і з проданим у Standard SEO; лише як виняток з записом у Decisions.
-
-- 2026-11-15 — розрив «copy ↔ spec ↔ section-check» закрито механізмом `copyUpdated`: /client-copy маркує
-  переписані секції у spec + рядок у Decisions; section-check для них пропускає текст-мапу (з чесним написом)
-  і показує великий pixel diff як info. Геометрія і layout-правила перевіряються завжди. Це єдина санкціонована
-  правка spec поза принципом 6 figma-import.
-- 2026-11-15 — конвенція лінії B: референс-HTML живе в `design/reference.html` (так було і в Nudge AI);
-  spec-from-html.mjs і design-compare.mjs беруть його там за замовчуванням, аргументом можна перевизначити.
-
-- 2026-11-15 — hero (LCP) картинка: проп `preload` (у Next 16 `priority` застарів, `preload` — офіційна заміна;
-  перевірено за доками 15.11). v1-варіант `loading="eager"` + `fetchPriority="high"` НЕ брати: він не дає
-  preload-підказки в `<head>`. У шаблон project/CLAUDE.md (картка №3) правило картинок писати в цій редакції.
-
-- 2026-11-15 — картка №13 (/landing v2): джерел дизайну ДВА — figma | claude-design; опцію «references»
-  скасовано: якщо клієнт макета не дав, Олександр сам робить дизайн у Claude Design ДО запуску /landing
-  і віддає готовий HTML. Ліміту секцій в оркестраторі нема — кількість секцій фіксує погоджений макет.
-
-- 2026-11-15 — інтеграції, уточнення до рішення вище: FORM_PROVIDER = resend | slack | telegram
-  (+ довільний сервіс за запитом — записується в шапку як є, налаштовується вручну за доками сервісу);
-  WhatsApp — кнопка wa.me без бекенда, intake питає номер. Розсилка (Standard+): Mailchimp | Brevo
-  (+ довільний за запитом); Resend Audiences вилучено зі стандартної пропозиції.
-  → ЗМІНЕНО 2026-11-16: розсилка лише Brevo (+ other); WhatsApp → загальна кнопка месенджера (whatsapp | telegram | phone).
-
-- 2026-11-15 — SEO за пакетами: Basic = SEO-гігієна (title, meta description, favicon, lang; семантика
-  й alt — правила верстки, не seo-setup); Standard/Premium = повне SEO (+ OG/Twitter-картки, sitemap,
-  robots + noindex для прев'ю, canonical, JSON-LD, ключові фрази в title/description/H1, Search Console);
-  Premium додатково — SEO-поля в Sanity CMS. /seo-setup отримує два режими за Package: hygiene | full
-  (картка №16); landing-auditor має читати Package і не вважати відсутність full-SEO на Basic проблемою
-  (картка №19). Позиції в Google не гарантуються в жодному пакеті.
-
-- 2026-11-15 — хостинг на intake: netlify | cloudflare | інший від клієнта (записується як є);
-  деплой-профілі kit'а (картка №22) — лише Netlify/Cloudflare, інший хостинг = ручний деплой за його доками.
-  → ЗАМІНЕНО 2026-11-16: хостинг не питається, завжди Cloudflare.
-
-- 2026-11-15 — картка №16, ключові фрази: два шари — метадані (title/description/OG, робить seo-setup сам)
-  і видимий текст (seo-setup лише аналізує покриття по content/site.ts і пропонує правки таблицею;
-  виконання — тільки через /client-copy з його copyUpdated, бо макет = договір з клієнтом про вигляд;
-  виняток — alt-тексти, їх можна правити прямо). Макс 1–2 природні входження фрази, без стафінгу;
-  фраза, що не лягає природно, живе лише в метаданих. На лінії B фрази визначати ДО генерації дизайну.
-  Додатково: NAP на сайті = Google Business Profile символ у символ; FAQPage-схема лише з реальної
-  FAQ-секції; ЗАБОРОНА aggregateRating/Review markup із власних відгуків (self-serving = ризик санкції);
-  off-page (посилання, citations, ведення GBP, відгуки) — поза скілом і поза пакетами, позиції не обіцяємо.
-
-- 2026-11-15 — картка №15, конвенції лінії B: референс розмічається ЛИШЕ додаванням атрибутів id/data-spec
-  (бекап design/reference.orig.html; diff проти бекапа має містити тільки додані атрибути); spec — завжди
-  продукт spec-from-html.mjs, ручні правки JSON заборонені (виняток — copyUpdated від /client-copy);
-  референс читається цілком один раз (крок 1), далі лише фрагменти секцій + /clear між секціями;
-  зовнішні зображення локалізуються в public/images/<id>/ з нагадуванням про ліцензію у звіті;
-  шрифти — next/font/google, не-Google — зупинка й питання.
-
-- 2026-11-15 — до картки packages.md: скласти стандартний список Requirements-питань для Fiverr-гіга
-  (назва бізнесу, адреса, години, телефон, соцмережі, ціни/меню, головна дія відвідувача) — відповіді клієнта
-  йдуть у шапку CLAUDE.md (intake) і в content/site.ts.
+**Аналітика**
+- АНАЛІТИКА (№28, 2026-11-20), скіл `/analytics` у qa після `/seo-setup` (коли `Analytics:` не `no`):
+  · umami (за замовчуванням: без cookies, без банера; Website ID дає клієнт — план Hobby без команди) | ga4 (лише на запит
+    клієнта, ЗАВЖДИ з банером vanilla-cookieconsent, для будь-якої країни) | no;
+  · GA4 — basic consent mode: gtag.js лише на живому сайті після «Accept»; лише категорія Analytics, рекламні параметри
+    завжди denied (Google Ads — окреме завдання); `respectGpc: true`; банер видно в усіх збірках; кнопки «Accept all» /
+    «Reject all» однакові; стиль — CSS-змінні бібліотеки → токени сайту; тексти — `content/site.ts` мовою сайту;
+    кнопка «Cookie settings» у футері; vanilla-cookieconsent ставиться лише після «так» Олександра;
+  · події через одну функцію `lib/analytics.ts` → `trackEvent()`: `lead` (GA4: `generate_lead`) у ContactForm після
+    успішної відправки, `newsletter_signup` у NewsletterForm (коли розсилка є);
+  · Privacy — скіл дописує розділ про аналітику з `// PLACEHOLDER: review with the client` (для GA4 — і `cc_cookie`);
+  · CSP: домен дописується в рядок директиви з коментарем над ним. GA4 = script `*.googletagmanager.com`, img
+    `*.google-analytics.com *.googletagmanager.com`, connect `*.google-analytics.com *.analytics.google.com
+    *.googletagmanager.com` (Google Signals не вмикати); Umami = script `cloud.umami.is`, connect `gateway.umami.is
+    cloud.umami.is`;
+  · бібліотека ховає банер від автоматичних браузерів (`hideFromBots`) → банер перевіряється лише руками.
 
 ## Пакети Fiverr
 
@@ -301,16 +209,14 @@ Basic $80 / Standard $130 / Premium $250, перемикачі за замовч
 
 - Аналіз v1 (інструменти, суперечності, Vercel/Figma-залежності, оцінка KIT-TODO) зроблено 2026-11-14 у чаті;
   ключові висновки вшиті в чергу та рішення вище.
-- STARTER І МІСТ (записано 2026-11-17, щоб нова сесія не шукала заново; з 17.11 kit теж на GitHub — див. рішення «KIT НА GITHUB»):
-  · landing-starter живе на GitHub — https://github.com/alexanderMartian/landing-starter (private з 17.11;
-    Template repository). На диску D: його немає; збирався в чат-середовищі, яке зникає разом із чатом. Змінювати так:
-    підключити репозиторій до сесії (add_repo, access push) → git clone → зміни → перевірка → новий коміт (з рядками
-    авторства) → push. Для push на репозиторії має стояти Claude GitHub App (для landing-starter встановлено 17.11).
-  · Які файли kit'а мають копію в starter'і (синхронізувати через №30; ДЖЕРЕЛО ПРАВДИ — масив RULES у tools/sync-starter.mjs,
-    таблиця нижче — лише для читання людиною):
+- STARTER (щоб нова сесія не шукала заново):
+  · landing-starter живе на GitHub — https://github.com/alexanderMartian/landing-starter (private, Template repository).
+    На диску D: його немає. Змінювати напряму (файли, яких немає в kit'і, напр. `content/site.ts`): add_repo (access
+    push) → git clone → зміни → перевірка → коміт (з рядками авторства) → push у main. Claude GitHub App встановлено.
+  · Які файли kit'а мають копію в starter'і (ДЖЕРЕЛО ПРАВДИ — масив RULES у tools/sync-starter.mjs; таблиця — для людини):
       project/CLAUDE.md → CLAUDE.md · project/dot-claude/** → .claude/** (скіли, агенти, packages.md, settings.json)
       · project/scripts/*.mjs → scripts/ · project/.gitattributes → .gitattributes.
-    НЕ синхронізуються: BUILD.md, global/CLAUDE.md, figma/mcp.json (кладеться в проєкт лише на лінії A).
+    НЕ синхронізуються: BUILD.md, docs/, global/CLAUDE.md, figma/mcp.json (кладеться в проєкт лише на лінії A).
   · Рецепт повної перевірки starter'а (№29; так перевірено 16.11): свіжий клон → `pnpm install --frozen-lockfile`
     → `pnpm typecheck` / `lint` / `build`; `pnpm dev` + curl: `/`, `/privacy`, `/thank-you` = 200, неіснуюча = 404;
     POST /api/contact: без ключів 500, погані дані 400, заповнений honeypot `company` = 200; доставка — тимчасовий
@@ -321,12 +227,12 @@ Basic $80 / Standard $130 / Premium $250, перемикачі за замовч
     `npx opennextjs-cloudflare preview --port 8787` → ті самі curl + `/_next/image?url=…&w=828` (AVIF через IMAGES
     binding) + `noindex` без NEXT_PUBLIC_ENV. Після — видалити тимчасові сторінки/картинки/.dev.vars і кеш `.next`
     (інакше typegen посилається на видалені сторінки).
-  · Міст до диска D: (з 17.11 для ЗАПИСУ kit'а не використовується — kit змінюється через GitHub; правила нижче — якщо
-    все ж треба записати щось на диск): після правок робити паузу ~5 с ПЕРЕД записом (інакше міст іноді знімає проміжну версію),
-    записувати з expectedMtimeMs, після запису — паузу ~3 с, перечитати (stage) і звірити побайтово (cmp).
+  · Імітація живої збірки локально (так перевірено №28): `NEXT_PUBLIC_ENV=production NEXT_PUBLIC_SITE_URL=<url>
+    NEXT_PUBLIC_..._ID=<фальшивий> pnpm build` у тимчасовій копії → `next start` → Playwright.
+  · Міст до диска D: (для ЗАПИСУ kit'а не використовується; якщо все ж треба записати щось на диск): пауза ~5 с ПЕРЕД
+    записом, запис з expectedMtimeMs, пауза ~3 с, перечитати (stage) і звірити побайтово (cmp).
     Файл `.mcp.json` і папки `.claude` міст не пише — звідси `figma/mcp.json` і `dot-claude`.
-- ✅ ЗАКРИТО 2026-11-18 (було ⏳ «приватний репозиторій Олександра → Worker в акаунті клієнта?»): репозиторій — у
-  GitHub-організації клієнта, див. рішення «ДЕПЛОЙ ЗІБРАНО».
+- У чат-середовищі WebFetch просить дозволу Олександра; якщо запит без відповіді — інші запити теж не проходять, доки
+  він не напише. Пакет npm можна прочитати без дозволу: `npm pack <пакет>` у тимчасову папку (типи, CSS).
 - ⏰ ~травень 2027: переглянути vinext (Cloudflare, Next.js на Vite) — 1.0 вийшов у вересні 2026, поки
   експериментальний; якщо дозріє, міграція з OpenNext = заміна скриптів збірки, код сторінок не змінюється.
-- `.gitkeep` у корені — тимчасова заглушка від створення папки, можна видалити.
