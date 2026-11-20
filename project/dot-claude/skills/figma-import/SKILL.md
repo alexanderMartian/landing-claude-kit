@@ -152,8 +152,9 @@ Read `references/figma-mapping.md` and `.claude/skills/_shared/references/breakp
 1. `node scripts/section-check.mjs <id>` — 360, 412, 768, 1024, 1280, 1440, 1920, 2560 + every artboard width.
 2. Fix every "Layout rules" item and every "content stretches beyond design".
 3. Always look at `.qa/sections/<id>-360.png`; other widths only if they have issues. Check against the plan: hierarchy, spacing rhythm, CTA visible without hunting, nothing cramped.
-4. The full run re-checks every artboard — no artboard may regress.
-5. `node scripts/section-check.mjs --page` — every built section must start at its Figma y on every artboard (1920 and each `design/<W>/page.json`) and must not touch or overlap its neighbours at any width. The report names the first section where the difference appears; fix that one (its gap or the height of the section above), not the ones below.
+4. **The switch width.** If the section changes structure (columns, side-by-side blocks, the nav), also look at the screenshot of the width where its desktop structure starts — the breakpoint from your step 4 plan, usually `.qa/sections/<id>-1024.png` (`lg:`), or `-1280.png` for a block started at `xl:`. Sizes there are only part-way to the desktop ones, so this is where a block gets cramped while every rule still passes. Cramped → move the switch to the next breakpoint (`lg:` → `xl:`, `responsive-patterns.md` rule 5) or adjust the in-between size, and say so in the report. Skip it when the switch width is an artboard (its numbers are checked) or the section keeps one structure at every width.
+5. The full run re-checks every artboard — no artboard may regress.
+6. `node scripts/section-check.mjs --page` — every built section must start at its Figma y on every artboard (1920 and each `design/<W>/page.json`) and must not touch or overlap its neighbours at any width. The report names the first section where the difference appears; fix that one (its gap or the height of the section above), not the ones below.
 
 ## 8. Finish
 - `pnpm lint`, then `pnpm typecheck`; fix until both pass.
@@ -163,7 +164,7 @@ Read `references/figma-mapping.md` and `.claude/skills/_shared/references/breakp
 - Propose the commit (`feat(<id>): build section from Figma`) with the file list. Commit only after the user says yes. After the commit `git status` must show nothing from this section.
 
 ## Image budget per section
-`design/<id>.png` (0–1) · `<id>-diff.png` (1–2) · `<id>-360.png` (1) · flagged widths (0–2) · per extra artboard: `design/<W>/<id>.png` (0–1) + `<id>-<W>-diff.png` (1). Never re-read `get_node` output — the spec files are the memory.
+`design/<id>.png` (0–1) · `<id>-diff.png` (1–2) · `<id>-360.png` (1) · switch width (0–1) · flagged widths (0–2) · per extra artboard: `design/<W>/<id>.png` (0–1) + `<id>-<W>-diff.png` (1). Never re-read `get_node` output — the spec files are the memory.
 
 ## Context hygiene
 One section per session: after the commit, tell the user to run `/clear` before the next section. Never `get_node` a whole large section twice. Long tasks from the user arrive as `.qa/prompts/<name>.md` — read the file.

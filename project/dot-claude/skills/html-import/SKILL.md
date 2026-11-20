@@ -177,7 +177,11 @@ Tokens sections still apply where they are not Figma-specific, plus
    measured width; fix every "Layout rules" item and "content stretches beyond design".
 2. Always look at `.qa/sections/<id>-360.png`; other widths only if flagged. No measured width may
    regress.
-3. `node scripts/section-check.mjs --page` — every built section starts at its reference `y` at
+3. **The switch width** — same rule as figma-import step 7.4: a section that changes structure gets
+   one more look at the width where its desktop structure starts (from the step 4 plan: usually
+   `<id>-1024.png`; on an adaptive reference the matching `@media` boundary). Skip it when that
+   width was measured (its numbers are checked) or the section keeps one structure.
+4. `node scripts/section-check.mjs --page` — every built section starts at its reference `y` at
    every measured width (`design/page.json` and each `design/<W>/page.json`), no touching or
    overlapping at any width.
 
@@ -201,8 +205,8 @@ with the user's OK). A spec with `copyUpdated` needs `--force` — only with the
 because it re-enables the text check against the reference copy.
 
 ## Image budget per section
-`design/<id>.png` (0–1) · `<id>-diff.png` (1–2) · `<id>-360.png` (1) · flagged widths (0–2) · per
-extra width: `design/<W>/<id>.png` (0–1) + `<id>-<W>-diff.png` (1).
+`design/<id>.png` (0–1) · `<id>-diff.png` (1–2) · `<id>-360.png` (1) · switch width (0–1) · flagged
+widths (0–2) · per extra width: `design/<W>/<id>.png` (0–1) + `<id>-<W>-diff.png` (1).
 
 ## Context hygiene
 One section per session: after the commit, tell the user to run `/clear` before the next section.
