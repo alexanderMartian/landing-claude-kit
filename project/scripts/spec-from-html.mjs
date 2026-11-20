@@ -1,26 +1,42 @@
 #!/usr/bin/env node
 // Line B (claude-design): builds the design/ reference files from a reference HTML page.
-// Opens the reference in Playwright at the design width, measures it, and writes the same files
+// Opens the reference in Playwright at the design width(s), measures it, and writes the same files
 // figma-import steps 1–3 pull from Figma — in the exact format scripts/section-check.mjs reads:
 //   design/page.json        { pageWidth, sections: [{ id, y, height, gapBefore, overlay? }] }
 //   design/<id>.spec.json   { section, frame: { width, height }, elements: { key: {…} }, texts: […] }
 //   design/<id>.png         screenshot of the section (gitignored, used for the pixel diff)
 //
 // Usage:
-//   node scripts/spec-from-html.mjs <reference.html> [--width 1920] [--section <id>] [--force]
+//   node scripts/spec-from-html.mjs <reference.html> --probe [--width 1440]
+//   node scripts/spec-from-html.mjs <reference.html> [--width 1920 | --widths 1440,768,375] [--section <id>] [--force]
+//
+// --probe writes nothing. It lists the reference's width @media boundaries (min-width / max-width, also the
+// `width >= …` range syntax; em/rem × 16), splits the widths into ranges, proposes one width per range (a standard
+// width inside the range, else its middle; the top range gets --width), and checks at each proposed width that the
+// page is adaptive: no horizontal scroll and no section wider than the window. Claude shows the result to the user
+// and asks which widths to measure. Container queries and height queries are not considered.
+//
+// --widths measures the same reference at several widths (artboards). The widest is the primary artboard → design/;
+// every other width → design/<W>/ with the same file names and format (section-check reads both). The page is
+// reloaded at every width so @media rules and the reference's own scripts settle cleanly. If design/page.json
+// already exists, the widest width must equal its pageWidth — the primary artboard is never replaced by accident
+// (to start over with another design width, delete design/*.json first).
 //
 // Sections = elements matching `section[id], header[id], footer[id]`, in DOM order. Elements measured
 // inside a section = everything with [data-spec] + the section itself (its key = its id, like figma-import).
+// An element hidden at a width (display: none, zero size, invisible) is left out of that width's spec — the report
+// lists it; a section hidden at a width gets no spec there and is left out of that width's page.json.
 // All texts become the spec's text map, measured with the same first-line-top formula section-check uses.
 //
-// A spec with top-level "copyUpdated": true (set by /client-copy after rewriting the section's texts) is
-// NOT overwritten without --force — regenerating it would resurrect the text-map check against the old
-// reference copy. --force writes a clean spec and DROPS the mark; the report says so.
+// A primary spec with top-level "copyUpdated": true (set by /client-copy after rewriting the section's texts) is
+// NOT overwritten without --force, and neither are that section's specs at the other widths — the mark covers
+// every artboard (section-check reads it from the primary spec only). --force writes clean specs and DROPS the mark;
+// the report says so.
 //
 // The reference is served over a one-shot local HTTP server on 127.0.0.1 (file:// blocks module scripts,
 // so a reference that uses them would render wrong). The server dies when the script exits.
 import { createServer } from "node:http";
-import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { readFileSync, existsSync, mkdirSync, writeFileSync, readdirSync } from "node:fs";
 import { join, dirname, basename, extname, resolve, sep } from "node:path";
 
 // ---------- args ----------
@@ -29,11 +45,16 @@ const flag = (name) => {
   const i = argv.indexOf(`--${name}`);
   return i === -1 ? undefined : argv[i + 1];
 };
-const VALUE_FLAGS = ["width", "section"];
+const VALUE_FLAGS = ["width", "widths", "section"];
 const force = argv.includes("--force");
+const probe = argv.includes("--probe");
 const htmlArg = argv.find((a, i) => !a.startsWith("--") && !VALUE_FLAGS.includes(argv[i - 1]?.slice(2)));
+const USAGE = [
+  "Usage: node scripts/spec-from-html.mjs <reference.html> --probe [--width 1440]",
+  "       node scripts/spec-from-html.mjs <reference.html> [--width 1920 | --widths 1440,768,375] [--section <id>] [--force]",
+].join("\n");
 if (!htmlArg) {
-  console.log("Usage: node scripts/spec-from-html.mjs <reference.html> [--width 1920] [--section <id>] [--force]");
+  console.log(USAGE);
   process.exit(2);
 }
 const htmlPath = resolve(htmlArg);
@@ -42,7 +63,27 @@ if (!existsSync(htmlPath)) {
   process.exit(2);
 }
 const width = Number(flag("width")) || 1920;
+// Widest first: it is the primary artboard (design/).
+const widths = flag("widths")
+  ? [...new Set(flag("widths").split(",").map(Number))].filter((w) => Number.isFinite(w) && w > 0).sort((a, b) => b - a)
+  : [width];
+if (!widths.length) {
+  console.log(`BAD --widths: "${flag("widths")}"\n${USAGE}`);
+  process.exit(2);
+}
+const primaryWidth = widths[0];
 const onlySection = flag("section");
+const dirOf = (w) => (w === primaryWidth ? "design" : join("design", String(w)));
+
+if (!probe && existsSync(join("design", "page.json"))) {
+  let existing;
+  try { existing = Number(JSON.parse(readFileSync(join("design", "page.json"), "utf8")).pageWidth); } catch { /* unreadable — regenerate */ }
+  if (existing && existing !== primaryWidth) {
+    console.log(`PRIMARY MISMATCH: design/page.json is ${existing}px, the widest width of this run is ${primaryWidth}px.`);
+    console.log(`  Include ${existing} in --widths (it stays the primary artboard), or delete design/*.json to start over with another design width.`);
+    process.exit(2);
+  }
+}
 
 // ---------- one-shot static server (serves the reference's folder) ----------
 const root = dirname(htmlPath);
@@ -74,14 +115,14 @@ try {
   console.log("Playwright not installed: run `pnpm add -D playwright` and `pnpm exec playwright install chromium`");
   process.exit(2);
 }
-mkdirSync("design", { recursive: true });
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
-const context = await browser.newContext({ viewport: { width, height: 1000 }, deviceScaleFactor: 1, reducedMotion: "reduce" });
-const page = await context.newPage();
-await page.goto(url, { waitUntil: "networkidle", timeout: 45000 });
-// Freeze motion so measurements and screenshots are stable (same as section-check).
-await page.addStyleTag({ content: `*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }` });
-await page.evaluate(() => {
+const finish = async (code) => {
+  await browser.close();
+  server.close();
+  process.exit(code);
+};
+
+const PAGE_HELPERS = () => {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -105,76 +146,130 @@ await page.evaluate(() => {
     [...root.querySelectorAll("*")].filter(
       (el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && window.__visible(el)
     );
-});
-await page.evaluate(() => document.fonts.ready);
-// Scroll the whole page so lazy images load and layout settles, then back to top.
-await page.evaluate(async () => {
-  for (let y = 0; y < document.documentElement.scrollHeight; y += 700) {
-    window.scrollTo(0, y);
-    await new Promise((r) => setTimeout(r, 60));
-  }
-  const imgs = [...document.images];
-  await Promise.race([
-    Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; })))),
-    new Promise((r) => setTimeout(r, 5000)),
-  ]);
-  window.scrollTo(0, 0);
-});
-await page.waitForTimeout(250);
+};
 
-// ---------- sections → design/page.json ----------
-const found = await page.evaluate(() => {
-  return [...document.querySelectorAll("section[id], header[id], footer[id]")].map((el) => {
-    const r = el.getBoundingClientRect();
-    const s = getComputedStyle(el);
-    return {
-      id: el.id,
-      y: Math.round(r.top + window.scrollY),
-      height: Math.round(r.height),
-      w: Math.round(r.width),
-      overlay: s.position === "fixed" || s.position === "absolute",
-      specKeys: [...new Set([...el.querySelectorAll("[data-spec]")].map((n) => n.dataset.spec))],
-    };
+// Fresh page at one width: load, freeze motion, wait for fonts and lazy images.
+async function openAt(w) {
+  const context = await browser.newContext({ viewport: { width: w, height: 1000 }, deviceScaleFactor: 1, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  await page.goto(url, { waitUntil: "networkidle", timeout: 45000 });
+  // Freeze motion so measurements and screenshots are stable (same as section-check).
+  await page.addStyleTag({ content: `*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }` });
+  await page.evaluate(PAGE_HELPERS);
+  await page.evaluate(() => document.fonts.ready);
+  // Scroll the whole page so lazy images load and layout settles, then back to top.
+  await page.evaluate(async () => {
+    for (let y = 0; y < document.documentElement.scrollHeight; y += 700) {
+      window.scrollTo(0, y);
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    const imgs = [...document.images];
+    await Promise.race([
+      Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; })))),
+      new Promise((r) => setTimeout(r, 5000)),
+    ]);
+    window.scrollTo(0, 0);
   });
-});
-if (!found.length) {
-  console.log("NO SECTIONS: the reference has no `section[id]` (or header[id]/footer[id]) elements — add ids first");
-  await browser.close();
-  server.close();
-  process.exit(2);
-}
-const dupes = found.map((s) => s.id).filter((id, i, a) => a.indexOf(id) !== i);
-if (dupes.length) {
-  console.log(`DUPLICATE IDS: ${[...new Set(dupes)].join(", ")} — ids must be unique`);
-  await browser.close();
-  server.close();
-  process.exit(2);
-}
-if (onlySection && !found.some((s) => s.id === onlySection)) {
-  console.log(`NOT FOUND: no section with id="${onlySection}" (have: ${found.map((s) => s.id).join(", ")})`);
-  await browser.close();
-  server.close();
-  process.exit(2);
+  await page.waitForTimeout(250);
+  return { context, page };
 }
 
-const warnings = [];
-const pageJson = { pageWidth: width, sections: [] };
-let prevFlow = null;
-for (const s of found) {
-  const entry = { id: s.id, y: s.y, height: s.height };
-  if (s.overlay) entry.overlay = true;
-  else {
-    entry.gapBefore = prevFlow ? s.y - (prevFlow.y + prevFlow.height) : 0;
-    if (entry.gapBefore < 0) warnings.push(`${s.id}: negative gapBefore (${entry.gapBefore}) — overlapping sections in the reference, check it`);
-    prevFlow = s;
+// ---------- --probe: is the reference adaptive, and at which widths to measure it ----------
+if (probe) {
+  const STANDARD = [375, 768, 1024, 1280, 1440, 1920];
+  const { context, page } = await openAt(width);
+  const conditions = await page.evaluate(() => {
+    const out = [];
+    const walk = (rules) => {
+      for (const r of rules) {
+        if (r.media && r.conditionText !== undefined) out.push(r.conditionText);
+        if (r.cssRules) { try { walk(r.cssRules); } catch { /* cross-origin */ } }
+      }
+    };
+    for (const s of document.styleSheets) { try { walk(s.cssRules); } catch { /* cross-origin sheet: not readable */ } }
+    return out;
+  });
+  await context.close();
+  // Range starts: min-width N → a range starts at N; max-width N → the next range starts at N + 1.
+  const toPx = (v, unit) => Math.round(Number(v) * (unit === "px" ? 1 : 16));
+  const starts = new Set([0]);
+  const bounds = new Set();
+  for (const c of conditions) {
+    for (const m of c.matchAll(/\((min|max)-width\s*:\s*([\d.]+)(px|em|rem)\s*\)/g)) {
+      const px = toPx(m[2], m[3]);
+      bounds.add(`${m[1]}-width ${px}`);
+      starts.add(m[1] === "min" ? px : px + 1);
+    }
+    for (const m of c.matchAll(/width\s*(>=|>|<=|<)\s*([\d.]+)(px|em|rem)/g)) {
+      const px = toPx(m[2], m[3]);
+      bounds.add(`width ${m[1]} ${px}`);
+      starts.add(m[1] === ">=" ? px : m[1] === ">" ? px + 1 : m[1] === "<=" ? px + 1 : px);
+    }
   }
-  pageJson.sections.push(entry);
+  const s = [...starts].sort((a, b) => a - b);
+  const ranges = s.map((lo, i) => ({ lo, hi: i + 1 < s.length ? s[i + 1] - 1 : Infinity }));
+  for (const r of ranges) {
+    const inside = STANDARD.filter((w) => w >= r.lo && w <= r.hi);
+    if (r.hi === Infinity) r.pick = Math.max(width, r.lo);
+    else if (inside.length) r.pick = inside[0];
+    else r.pick = r.lo === 0 ? r.hi : Math.round((r.lo + r.hi) / 20) * 10;
+  }
+  // The adaptivity check at every proposed width.
+  for (const r of ranges) {
+    const { context: c, page: p } = await openAt(r.pick);
+    r.check = await p.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      const wide = [...document.querySelectorAll("section, header, footer")].filter((el) => el.getBoundingClientRect().width > vw + 1);
+      return { scroll: document.documentElement.scrollWidth > vw + 1, wide: wide.length, height: document.documentElement.scrollHeight };
+    });
+    await c.close();
+  }
+  const fmt = (r) => `${r.lo}–${r.hi === Infinity ? "∞" : r.hi}`;
+  console.log(`PROBE ${basename(htmlPath)} (top range measured at --width ${width})`);
+  console.log(bounds.size ? `@media width boundaries: ${[...bounds].join(" · ")}` : "@media width boundaries: none — the layout can only change through fluid units (%, vw, clamp)");
+  for (const r of ranges) {
+    const bad = r.check.scroll || r.check.wide;
+    console.log(`  range ${fmt(r)} px → measure at ${r.pick}: ${bad ? `NOT ADAPTIVE (${[r.check.scroll && "horizontal scroll", r.check.wide && `${r.check.wide} section(s) wider than the window`].filter(Boolean).join(", ")})` : "OK"} · page height ${r.check.height}px`);
+  }
+  // Without @media rules the single range says nothing about phones: check a phone width too.
+  if (ranges.length === 1) {
+    const { context: c, page: p } = await openAt(375);
+    const ok = await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+    await c.close();
+    console.log(`  phone check at 375: ${ok ? "OK (fluid layout)" : "NOT ADAPTIVE (horizontal scroll)"}`);
+    ranges[0].phone = ok;
+  }
+  const good = ranges.filter((r) => !r.check.scroll && !r.check.wide);
+  const verdict = ranges.length === 1
+    ? (ranges[0].phone ? "ADAPTIVE (fluid, no @media) — measure the design width; extra widths only if the user wants them" : "NOT ADAPTIVE — desktop only")
+    : good.length === ranges.length ? "ADAPTIVE"
+    : good.length > 1 && good.some((r) => r.hi === Infinity) ? `PARTLY ADAPTIVE — broken at ${ranges.filter((r) => !good.includes(r)).map((r) => r.pick).join(", ")}; measure only the OK widths`
+    : "NOT ADAPTIVE — desktop only";
+  console.log(`RESULT: ${verdict}`);
+  if (good.length > 1) console.log(`Proposed: --widths ${good.map((r) => r.pick).sort((a, b) => b - a).join(",")}  (ask the user before measuring)`);
+  await finish(0);
 }
-writeFileSync(join("design", "page.json"), JSON.stringify(pageJson, null, 2) + "\n");
 
-// ---------- per-section spec + screenshot ----------
-// Same measurement as section-check's measure(), so reference and build are judged by one ruler.
-async function measure(sid, keys) {
+// ---------- measurement (same formulas as section-check's measure() / checkTexts(), so both use one ruler) ----------
+async function findSections(page) {
+  return page.evaluate(() => {
+    return [...document.querySelectorAll("section[id], header[id], footer[id]")].map((el) => {
+      const r = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return {
+        id: el.id,
+        y: Math.round(r.top + window.scrollY),
+        height: Math.round(r.height),
+        w: Math.round(r.width),
+        visible: window.__visible(el),
+        overlay: s.position === "fixed" || s.position === "absolute",
+        specKeys: [...new Set([...el.querySelectorAll("[data-spec]")].map((n) => n.dataset.spec))],
+      };
+    });
+  });
+}
+
+async function measure(page, sid, keys) {
   return page.evaluate(
     ({ sid, keys }) => {
       const section = document.getElementById(sid);
@@ -184,6 +279,7 @@ async function measure(sid, keys) {
       for (const key of keys) {
         const el = key === sid ? section : section.querySelector(`[data-spec="${key}"]`);
         if (!el) { out[key] = null; continue; }
+        if (!window.__visible(el)) { out[key] = { hidden: true }; continue; }
         const r = el.getBoundingClientRect();
         const s = getComputedStyle(el);
         const row = s.display.includes("flex") && !s.flexDirection.startsWith("column");
@@ -205,7 +301,7 @@ async function measure(sid, keys) {
 }
 
 // Text map: same first-line-top formula as section-check's checkTexts, so the build matches at ±3 px.
-async function collectTexts(sid) {
+async function collectTexts(page, sid) {
   return page.evaluate((sid) => {
     const section = document.getElementById(sid);
     const sr = section.getBoundingClientRect();
@@ -234,58 +330,118 @@ async function collectTexts(sid) {
   }, sid);
 }
 
-const report = [];
-const targets = onlySection ? found.filter((s) => s.id === onlySection) : found;
-for (const s of targets) {
-  const specPath = join("design", `${s.id}.spec.json`);
-  // copyUpdated guard: /client-copy marked this section's texts as intentionally rewritten.
-  if (existsSync(specPath) && !force) {
-    try {
-      if (JSON.parse(readFileSync(specPath, "utf8")).copyUpdated === true) {
-        report.push(`${s.id}: SKIPPED — spec has "copyUpdated": true (texts rewritten by /client-copy); use --force to overwrite`);
-        continue;
-      }
-    } catch { /* unreadable old spec — regenerate it */ }
-  }
-  const keys = [s.id, ...s.specKeys];
-  const m = await measure(s.id, keys);
-  const elements = {};
-  for (const key of keys) {
-    const got = m[key];
-    if (!got) continue;
-    const el = {};
-    for (const [prop, val] of Object.entries(got)) {
-      if (prop === "isText") continue;
-      if (val === "normal" || val === null || Number.isNaN(val)) continue; // not comparable by section-check
-      el[prop] = val;
+// ---------- copyUpdated guard: read the primary specs once, before anything is written ----------
+const readSpec = (path) => { try { return JSON.parse(readFileSync(path, "utf8")); } catch { return null; } };
+const marked = new Set(); // section ids whose primary spec carries "copyUpdated": true
+if (existsSync("design"))
+  for (const f of readdirSync("design").filter((f) => f.endsWith(".spec.json")))
+    if (readSpec(join("design", f))?.copyUpdated === true) marked.add(basename(f, ".spec.json"));
+
+// ---------- measure every width ----------
+const out = []; // report lines
+const warnings = [];
+let checkedIds = false;
+for (const w of widths) {
+  const dir = dirOf(w);
+  mkdirSync(dir, { recursive: true });
+  const { context, page } = await openAt(w);
+  const found = await findSections(page);
+  if (!checkedIds) {
+    // Same DOM at every width: ids are checked once.
+    checkedIds = true;
+    if (!found.length) {
+      console.log("NO SECTIONS: the reference has no `section[id]` (or header[id]/footer[id]) elements — add ids first");
+      await finish(2);
     }
-    if (key === s.id) { delete el.x; delete el.y; } // the section itself always sits at 0,0
-    elements[key] = el;
+    const dupes = found.map((s) => s.id).filter((id, i, a) => a.indexOf(id) !== i);
+    if (dupes.length) {
+      console.log(`DUPLICATE IDS: ${[...new Set(dupes)].join(", ")} — ids must be unique`);
+      await finish(2);
+    }
+    if (onlySection && !found.some((s) => s.id === onlySection)) {
+      console.log(`NOT FOUND: no section with id="${onlySection}" (have: ${found.map((s) => s.id).join(", ")})`);
+      await finish(2);
+    }
   }
-  let texts = await collectTexts(s.id);
-  if (texts.length > 40) {
-    warnings.push(`${s.id}: ${texts.length} texts — kept the first 40 (same cap as figma-import)`);
-    texts = texts.slice(0, 40);
+
+  // page.json of this width (sections hidden at this width are left out).
+  const shown = found.filter((s) => s.visible);
+  const hiddenSections = found.filter((s) => !s.visible).map((s) => s.id);
+  const pageJson = { pageWidth: w, sections: [] };
+  let prevFlow = null;
+  for (const s of shown) {
+    const entry = { id: s.id, y: s.y, height: s.height };
+    if (s.overlay) entry.overlay = true;
+    else {
+      entry.gapBefore = prevFlow ? s.y - (prevFlow.y + prevFlow.height) : 0;
+      if (entry.gapBefore < 0) warnings.push(`[${w}] ${s.id}: negative gapBefore (${entry.gapBefore}) — overlapping sections in the reference, check it`);
+      prevFlow = s;
+    }
+    pageJson.sections.push(entry);
   }
-  // A section box narrower than the page (max-width container, centered): record the real viewport in
-  // frame.pageWidth, or section-check would run the design check in a shrunken viewport (= the box width).
-  const frame = { width: s.w, height: s.height };
-  if (s.w < width - 1) frame.pageWidth = width;
-  const spec = { section: s.id, frame, elements, texts };
-  const hadCopyUpdated = force && existsSync(specPath) && (() => { try { return JSON.parse(readFileSync(specPath, "utf8")).copyUpdated === true; } catch { return false; } })();
-  writeFileSync(specPath, JSON.stringify(spec, null, 2) + "\n");
-  await page.locator(`[id=${JSON.stringify(s.id)}]`).screenshot({ path: join("design", `${s.id}.png`) });
-  const note = [];
-  if (!s.specKeys.length) note.push("no [data-spec] in the reference — only the section box is checkable, add data-spec to key elements");
-  if (hadCopyUpdated) note.push('"copyUpdated" mark DROPPED by --force — texts will be checked against this reference again');
-  report.push(`${s.id}: ${Object.keys(elements).length} elements · ${texts.length} texts · design/${s.id}.png${note.length ? ` — ${note.join("; ")}` : ""}`);
+  writeFileSync(join(dir, "page.json"), JSON.stringify(pageJson, null, 2) + "\n");
+  out.push(`[${w}] → ${dir}/ · page.json: ${pageJson.sections.length} sections (${pageJson.sections.filter((s) => s.overlay).map((s) => s.id).join(", ") || "none"} overlay)${hiddenSections.length ? ` · hidden at ${w}: ${hiddenSections.join(", ")}` : ""}`);
+
+  // per-section spec + screenshot
+  const targets = (onlySection ? found.filter((s) => s.id === onlySection) : found);
+  for (const s of targets) {
+    const specPath = join(dir, `${s.id}.spec.json`);
+    if (marked.has(s.id) && !force) {
+      out.push(`  ${s.id}: SKIPPED — primary spec has "copyUpdated": true (texts rewritten by /client-copy; the mark covers every width); use --force to overwrite`);
+      continue;
+    }
+    if (!s.visible) {
+      out.push(`  ${s.id}: hidden at ${w} — no spec at this width`);
+      continue;
+    }
+    const keys = [s.id, ...s.specKeys];
+    const m = await measure(page, s.id, keys);
+    const elements = {};
+    const hidden = [];
+    for (const key of keys) {
+      const got = m[key];
+      if (!got) continue;
+      if (got.hidden) { hidden.push(key); continue; }
+      const el = {};
+      for (const [prop, val] of Object.entries(got)) {
+        if (prop === "isText") continue;
+        if (val === "normal" || val === null || Number.isNaN(val)) continue; // not comparable by section-check
+        el[prop] = val;
+      }
+      if (key === s.id) { delete el.x; delete el.y; } // the section itself always sits at 0,0
+      elements[key] = el;
+    }
+    let texts = await collectTexts(page, s.id);
+    if (texts.length > 40) {
+      warnings.push(`[${w}] ${s.id}: ${texts.length} texts — kept the first 40 (same cap as figma-import)`);
+      texts = texts.slice(0, 40);
+    }
+    // A section box narrower than the page (max-width container, centered): record the real viewport in
+    // frame.pageWidth, or section-check would run the design check in a shrunken viewport (= the box width).
+    const frame = { width: s.w, height: s.height };
+    if (s.w < w - 1) frame.pageWidth = w;
+    const spec = { section: s.id, frame, elements, texts };
+    writeFileSync(specPath, JSON.stringify(spec, null, 2) + "\n");
+    await page.locator(`[id=${JSON.stringify(s.id)}]`).screenshot({ path: join(dir, `${s.id}.png`) });
+    const note = [];
+    if (!s.specKeys.length) note.push("no [data-spec] in the reference — only the section box is checkable, add data-spec to key elements");
+    if (hidden.length) note.push(`hidden at ${w}: ${hidden.join(", ")}`);
+    if (force && marked.has(s.id) && w === primaryWidth) note.push('"copyUpdated" mark DROPPED by --force — texts will be checked against this reference again');
+    out.push(`  ${s.id}: ${Object.keys(elements).length} elements · ${texts.length} texts · ${dir}/${s.id}.png${note.length ? ` — ${note.join("; ")}` : ""}`);
+  }
+  await context.close();
 }
 
-await browser.close();
-server.close();
+// Extra artboard folders left over from an earlier run with other widths.
+const stale = existsSync("design")
+  ? readdirSync("design", { withFileTypes: true })
+      .filter((d) => d.isDirectory() && /^\d+$/.test(d.name) && !widths.includes(Number(d.name)))
+      .map((d) => `design/${d.name}/`)
+  : [];
+if (stale.length) warnings.push(`${stale.join(", ")} not measured in this run — section-check still uses it; delete it if that width was dropped`);
 
-console.log(`REFERENCE ${basename(htmlPath)} @ ${width}px → design/`);
-console.log(`page.json: ${pageJson.sections.length} sections (${pageJson.sections.filter((s) => s.overlay).map((s) => s.id).join(", ") || "none"} overlay)`);
-for (const r of report) console.log("  " + r);
+console.log(`REFERENCE ${basename(htmlPath)} → ${widths.map((w) => `${w} (${dirOf(w)}/)`).join(", ")}`);
+for (const r of out) console.log(r);
 for (const w of warnings) console.log("  ! " + w);
 console.log(warnings.length ? `RESULT: OK with ${warnings.length} warning(s)` : "RESULT: OK");
+await finish(0);
