@@ -40,8 +40,8 @@ Skills read these six switches in the `CLAUDE.md` header, not `Package:` (single
 |---|---|---|
 | `SEO:` | `hygiene \| full` | `/seo-setup`, `landing-auditor`, `code-reviewer` |
 | `Animations:` | `standard \| rich` | `/animate` |
-| `Newsletter:` | `brevo \| other: … \| no` | intake, done checklist |
-| `Analytics:` | `umami \| ga4 \| no` | `code-reviewer`, done checklist |
+| `Newsletter:` | `brevo \| other: … \| no` | intake, `/analytics` (the `newsletter_signup` event), done checklist |
+| `Analytics:` | `umami \| ga4 \| no` | `/analytics`, `code-reviewer`, done checklist |
 | `CMS:` | `no \| sanity` | done checklist (sanity not implemented in this kit version) |
 | `Support:` | `no \| 30 days` | done checklist |
 
@@ -122,12 +122,14 @@ Suggest, in this order:
 
 1. `visual-qa` (dev server running);
 2. `/seo-setup` if not done — for EVERY project: the skill reads `SEO:` and does `hygiene` or `full`;
-3. `/animate` if not done — REQUIRED: scroll animations are sold in every package (standard set;
+3. `/analytics` if not done and `Analytics:` is not `no` — the skill reads the switch and adds Umami, or
+   GA4 together with the cookie banner;
+4. `/animate` if not done — REQUIRED: scroll animations are sold in every package (standard set;
    rich effects only when `Animations: rich`). Added after visual-qa, never while building sections —
    section-check compares static screenshots;
-4. `landing-auditor` (needs the production build: the user runs `pnpm prod` → port 3001; dev on
+5. `landing-auditor` (needs the production build: the user runs `pnpm prod` → port 3001; dev on
    3000 can keep running);
-5. `code-reviewer`.
+6. `code-reviewer`.
 
 Never launch an agent yourself — name it and wait for the user to ask. When there are no Critical
 issues → set `Phase: done`.
@@ -145,9 +147,12 @@ production; the messenger button opens the real chat / number (if there is one);
 Lighthouse ≥ 90 mobile. Then by switch:
 - `Newsletter: brevo` → signup tested on production AND the welcome email (autoresponder in the Brevo
   dashboard) arrives.
-- `Analytics: umami` → the client's Umami site ID is set and a visit shows up in Umami.
-- `Analytics: ga4` → GA4 loads only after consent in the cookie banner (reject → no GA requests), and
-  a visit shows up in GA4 real-time. If the cookie banner isn't in the kit yet, say so plainly.
+- `Analytics: umami` → the client's Umami Website ID is set (Cloudflare build variable), and a visit and
+  a test `lead` show up in Umami.
+- `Analytics: ga4` → GA4 loads only after consent in the cookie banner (reject → no Google requests;
+  checked by hand — automated browsers don't see the banner), a visit and the test `generate_lead`
+  show up in GA4 Realtime, and `generate_lead` is marked as a key event.
+- Analytics problems → `/analytics` troubleshooting.
 - `CMS: sanity` → CMS handover; say plainly that the Sanity integration is not implemented in this
   kit version yet.
 - `Support:` not `no` → the support window is agreed with the client (start date + length).
@@ -165,5 +170,5 @@ Report what's left.
   `references/packages.md` — never
   restate them here. Skills read the switches, not `Package:` (except the `portfolio` JSON-LD rule).
 - No implementation details here — they live in `figma-import`, `html-import`, `seo-setup`,
-  `animate`, `client-copy` and the agents.
+  `analytics`, `animate`, `client-copy` and the agents.
 - Don't skip phases. If the user asks to jump ahead, warn once in one line, then do what they ask.
