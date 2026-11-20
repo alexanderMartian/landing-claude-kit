@@ -32,7 +32,7 @@ fix — never guess a cause that isn't in the log. Fixes point to the steps of `
 | Images return error 9422 | The 5,000 unique transformations a month of the Free plan are used up (cached ones keep working, nothing is charged) | Fewer widths in `images.deviceSizes` / `imageSizes`, or `unoptimized` with ready WebP files |
 | `/_next/image?…` fails on workers.dev only | IMAGES binding without a custom domain — not documented by Cloudflare | Report it to the user with the exact error; test again after go-live on the domain |
 | Site shows Error 1027 | 100,000 Worker requests in a day (UTC) — bots or an attack | Rare for a landing: Cloudflare WAF / Bot Fight rules, or Workers Paid on the client's account |
-| Console: `Refused to load the script` / `Refused to connect` | The domain in the error is not in the CSP (often in `script-src` but missing in `connect-src`) | Add that domain as its own commented line in the CSP list in `next.config.ts`; an analytics domain → the analytics skill |
+| Console: `Refused to load the script` / `Refused to connect` | The domain in the error is not in the CSP (often in `script-src` but missing in `connect-src`) | Add that domain to the right directive line of the CSP list in `next.config.ts`, with a comment line above it naming the service; an analytics domain → `/analytics` → `references/troubleshooting.md` |
 
 ## Connection and handover
 

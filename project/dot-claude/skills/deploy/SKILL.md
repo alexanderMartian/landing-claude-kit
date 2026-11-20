@@ -159,7 +159,14 @@ Run and report (each command explained in one line):
 - a branch preview, if one exists: its `robots.txt` still disallows.
 Ask the user to: send a test lead (arrives WITHOUT `[PREVIEW]`), open DevTools → Console on the live
 site (no "Refused to load / connect" CSP errors), and confirm the `/landing` done checklist
-(Lighthouse, analytics visit). All green → set `Live URL:` in the first lines of `CLAUDE.md`, add
+(Lighthouse). Analytics (when `Analytics:` is not `no`) — by hand in a normal browser, the test lead
+above included:
+- `umami` → the visit shows up in Umami → Realtime, the test lead as the event `lead`;
+- `ga4` → the cookie banner appears; before a choice and after "Reject all" DevTools → Network shows
+  no request to Google; after "Accept all" the visit and the test `generate_lead` show up in GA4 →
+  Realtime (send the test lead after accepting);
+- anything off → `/analytics` → `references/troubleshooting.md`.
+All green → set `Live URL:` in the first lines of `CLAUDE.md`, add
 `Deploy: live on <URL> since <YYYY-MM-DD>` to `## Decisions`, set `Deploy: live`.
 
 ## Step 9 — index check and handover → `handed over`
