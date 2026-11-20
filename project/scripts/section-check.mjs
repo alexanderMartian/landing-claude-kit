@@ -6,23 +6,32 @@
 //   node scripts/section-check.mjs <section-id> [--widths 360,768,1920] [--base http://localhost:3000] [--path /]
 //   node scripts/section-check.mjs --page [--widths 360,1920] [--base …] [--path /]
 //
-// Inputs (optional, created by the figma-import skill):
-//   design/<section-id>.png        Figma export of the section frame (scale 1)
-//   design/<section-id>.spec.json  key values from Figma: { frame: { width, height }, elements: { "<data-spec key>": {...} } }
+// Inputs (optional, created by the figma-import skill or scripts/spec-from-html.mjs):
+//   design/<section-id>.png        reference image of the section frame (scale 1)
+//   design/<section-id>.spec.json  key values from the design: { frame: { width, height }, elements: { "<data-spec key>": {...} } }
 //   design/page.json               page map (--page): { pageWidth, sections: [{ id, nodeId, y, height, gapBefore, overlay? }] }
+//
+// Artboards (several design widths — e.g. a desktop and a mobile frame in Figma, or one adaptive HTML reference
+// measured at several widths): the primary (widest) artboard lives in design/ as above; every extra artboard lives in
+// design/<W>/ with the same file names and format (design/375/hero.spec.json, design/375/hero.png, design/375/page.json).
+// The folder name is the viewport width that artboard is checked at. The set of artboards = the folders that exist.
 //
 // A spec with top-level "copyUpdated": true (set by /client-copy after rewriting the section's texts) skips the
 // text-map check and reports a pixel diff above the limit as info — geometry and layout rules still run in full.
+// The mark is read from the primary spec only and applies to every artboard.
 //
-// Section mode: at the design width (spec.frame.width, default 1920) it measures every [data-spec] element against
-// the spec, finds every text of spec.texts at its Figma position (±3 px, typo-tolerant), and makes a pixel diff
-// with design/<id>.png (transparent parts of the reference are not compared; red zones are listed; > 10% = issue). At every width it runs layout rules (overflow, small text,
-// tap targets, overlaps, clipped text, upscaled images, invisible blocks). A text height mismatch that matches the
-// Figma "Vertical trim" signature gets a hint.
-// Page mode: at the design width every built section must start at its Figma y (±2 px); at smaller widths sections
-// that have a gap in Figma must not touch, and no section may overlap the next one.
+// Section mode: at every artboard width it measures every [data-spec] element against that artboard's spec, finds
+// every text of spec.texts at its design position (±3 px, typo-tolerant), and makes a pixel diff with that
+// artboard's png (transparent parts of the reference are not compared; red zones are listed; > 10% = issue).
+// Widths = the standard list + every artboard width (no duplicates); --widths replaces the whole list.
+// At every width it runs layout rules (overflow, small text, tap targets, overlaps, clipped text, upscaled images,
+// invisible blocks); above the widest artboard it reports content that stretched. A text height mismatch that
+// matches the Figma "Vertical trim" signature gets a hint.
+// Page mode: at every artboard width every built section must start at that artboard's y (±2 px); at other widths
+// (rules from the nearest artboard's map) sections that have a gap in the design must not touch, and no section may
+// overlap the next one.
 // Output: a short text report + screenshots in .qa/sections/. Exit code 1 when anything is off.
-import { mkdirSync, readFileSync, existsSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, existsSync, writeFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const DEFAULT_WIDTHS = [360, 412, 768, 1024, 1280, 1440, 1920, 2560];
@@ -45,43 +54,76 @@ if (!id && !pageMode) {
 const base = flag("base") ?? "http://localhost:3000";
 const url = new URL(flag("path") ?? "/", base).toString();
 
-let pageMap = null;
+// ---------- design files: primary artboard in design/, extra artboards in design/<W>/ ----------
+const readJson = (path, label) => {
+  try {
+    return JSON.parse(readFileSync(path, "utf8"));
+  } catch (e) {
+    console.log(`${label} INVALID: ${path} — ${e.message}`);
+    process.exit(2);
+  }
+};
+// Extra artboard folders: design/<digits>/, ascending.
+const extraWidths = existsSync("design")
+  ? readdirSync("design", { withFileTypes: true })
+      .filter((d) => d.isDirectory() && /^\d+$/.test(d.name))
+      .map((d) => Number(d.name))
+      .sort((a, b) => a - b)
+  : [];
+const widthList = (artboardWidths) =>
+  [...new Set(flag("widths") ? flag("widths").split(",").map(Number) : [...DEFAULT_WIDTHS, ...artboardWidths])]
+    .filter((w) => Number.isFinite(w) && w > 0)
+    .sort((a, b) => a - b);
+
+// Page mode: one map per artboard.
+const pageMaps = [];
 if (pageMode) {
   const pagePath = join("design", "page.json");
   if (!existsSync(pagePath)) {
-    console.log(`NO PAGE MAP: ${pagePath} is missing — figma-import step 1 writes it from the section frame bounds`);
+    console.log(`NO PAGE MAP: ${pagePath} is missing — figma-import step 1 (or spec-from-html.mjs) writes it`);
     process.exit(2);
   }
-  try {
-    pageMap = JSON.parse(readFileSync(pagePath, "utf8"));
-  } catch (e) {
-    console.log(`PAGE MAP INVALID: ${pagePath} — ${e.message}`);
-    process.exit(2);
+  const primaryMap = readJson(pagePath, "PAGE MAP");
+  pageMaps.push({ width: Number(primaryMap.pageWidth) || 1920, path: pagePath, map: primaryMap });
+  for (const w of extraWidths) {
+    const p = join("design", String(w), "page.json");
+    if (existsSync(p) && w !== pageMaps[0].width) pageMaps.push({ width: w, path: p, map: readJson(p, "PAGE MAP") });
   }
 }
 
-const specPath = join("design", `${id}.spec.json`);
-const designPngPath = join("design", `${id}.png`);
-let spec = null;
-if (existsSync(specPath)) {
-  try {
-    spec = JSON.parse(readFileSync(specPath, "utf8"));
-  } catch (e) {
-    console.log(`SPEC INVALID: ${specPath} — ${e.message}`);
-    process.exit(2);
+// Section mode: one artboard per spec (or reference image) found for this section.
+// viewport = the window width the artboard is checked at; designWidth/frameX/frameY = where the design frame sits
+// inside our full-width <section> (frames narrower than the page, overlays).
+function artboardOf(dir, folderWidth) {
+  const specPath = join(dir, `${id}.spec.json`);
+  const png = join(dir, `${id}.png`);
+  if (folderWidth && !existsSync(specPath) && !existsSync(png)) return null;
+  const spec = existsSync(specPath) ? readJson(specPath, "SPEC") : null;
+  const frameX = Number(spec?.frame?.x) || 0;
+  const frameY = Number(spec?.frame?.y) || 0;
+  const designWidth = Number(spec?.frame?.width) || folderWidth || 1920;
+  const viewport = folderWidth || Number(spec?.frame?.pageWidth) || (frameX ? 1920 : designWidth);
+  return { dir, spec, png, viewport, designWidth, frameX, frameY, primary: !folderWidth };
+}
+const artboards = [];
+if (!pageMode) {
+  artboards.push(artboardOf("design"));
+  for (const w of extraWidths) {
+    const a = artboardOf(join("design", String(w)), w);
+    if (!a) continue;
+    if (a.viewport === artboards[0].viewport) {
+      console.log(`  ! design/${w}/ has the same width as the primary artboard in design/ — ignored`);
+      continue;
+    }
+    artboards.push(a);
   }
 }
-const designWidth = Number(spec?.frame?.width) || 1920;
-// Where the Figma frame sits inside our full-width <section> (frames narrower than the page, overlays).
-const frameX = Number(spec?.frame?.x) || 0;
-const frameY = Number(spec?.frame?.y) || 0;
-const pageWidth = pageMode
-  ? Number(pageMap.pageWidth) || 1920
-  : Number(spec?.frame?.pageWidth) || (frameX ? 1920 : designWidth); // viewport for the design check
-const widths = (flag("widths") ? flag("widths").split(",").map(Number) : DEFAULT_WIDTHS)
-  .map((w) => (w === 1920 && pageWidth !== 1920 ? pageWidth : w))
-  .filter((w) => Number.isFinite(w) && w > 0)
-  .sort((a, b) => a - b);
+const primary = artboards[0];
+const byWidth = new Map(artboards.map((a) => [a.viewport, a]));
+const widest = Math.max(...artboards.map((a) => a.viewport));
+// /client-copy marks the primary spec only; the mark covers every artboard of the section.
+const copyUpdated = primary?.spec?.copyUpdated === true;
+const widths = widthList(pageMode ? pageMaps.map((m) => m.width) : artboards.map((a) => a.viewport));
 
 // ---------- server + playwright ----------
 try {
@@ -233,7 +275,7 @@ const hexDist = (a, b) => {
   return Math.max(...x.map((v, i) => Math.abs(v - y[i])));
 };
 
-function compareSpec(specEls, measured) {
+function compareSpec(specEls, measured, ab) {
   const fails = [];
   let checks = 0;
   for (const [key, want] of Object.entries(specEls)) {
@@ -242,7 +284,7 @@ function compareSpec(specEls, measured) {
     for (const [prop, exp] of Object.entries(want)) {
       if (exp === null || exp === undefined || prop.startsWith("_")) continue;
       checks++;
-      const act = prop === "x" ? got.x - frameX : prop === "y" ? got.y - frameY : got[prop];
+      const act = prop === "x" ? got.x - ab.frameX : prop === "y" ? got.y - ab.frameY : got[prop];
       let ok;
       if (prop === "color" || prop === "bg") ok = hexDist(String(exp).toLowerCase(), act) <= 3;
       else if (prop === "fontFamily") ok = sameFamily(act, exp);
@@ -286,7 +328,7 @@ function trimHint(got, want) {
 // align = LEFT | CENTER | RIGHT (textAlignHorizontal). Texts are matched by similarity, so a fixed typo
 // ("prodcts" → "products") still finds its element; each element is used once.
 const TEXT_TOL = 3;
-async function checkTexts(page, texts) {
+async function checkTexts(page, texts, ab) {
   const found = await page.evaluate(
     ({ sid, texts, fx, fy }) => {
       const section = document.getElementById(sid);
@@ -344,7 +386,7 @@ async function checkTexts(page, texts) {
         return { text: want.text, found: best.l.t, label: best.l.label, dx: Math.round(best.lx - wx), dy: Math.round(best.l.top - want.y), x: Math.round(best.lx), y: Math.round(best.l.top) };
       });
     },
-    { sid: id, texts: texts.filter((t) => t && t.text), fx: frameX, fy: frameY }
+    { sid: id, texts: texts.filter((t) => t && t.text), fx: ab.frameX, fy: ab.frameY }
   );
   return found.map((r) => {
     if (r.missing) return { ...r, fail: `"${r.text}": not found in the section` };
@@ -356,7 +398,7 @@ async function checkTexts(page, texts) {
 }
 
 // ---------- pixel diff (in a blank page, no extra deps) ----------
-async function pixelDiff(oursB64, designB64) {
+async function pixelDiff(oursB64, designB64, ab) {
   const page = await browser.newPage();
   const res = await page.evaluate(
     async ({ oursB64, designB64, fw, fx, fy }) => {
@@ -423,7 +465,7 @@ async function pixelDiff(oursB64, designB64) {
       zones.sort((p, q) => q.n - p.n);
       return { pct: (diff / (W * H)) * 100, oursH, designH: dH, top, zones: zones.slice(0, 5), transparentPct, png: outC.toDataURL("image/png").split(",")[1] };
     },
-    { oursB64, designB64, fw: designWidth, fx: frameX, fy: frameY }
+    { oursB64, designB64, fw: ab.designWidth, fx: ab.frameX, fy: ab.frameY }
   );
   await page.close();
   return res;
@@ -565,14 +607,17 @@ async function pagePositions(page, ids) {
 }
 
 async function runPage() {
-  const all = (pageMap.sections ?? []).filter((s) => s && s.id);
-  const flow = all.filter((s) => !s.overlay);
   const TOLP = 2;
   let issues = 0;
-  console.log(`PAGE — ${url} — ${flow.length} sections in design/page.json, design ${pageWidth}px`);
+  console.log(`PAGE — ${url} — maps: ${pageMaps.map((m) => `${m.width} (${m.path}, ${(m.map.sections ?? []).filter((s) => s && !s.overlay).length} sections)`).join(", ")}`);
   const notBuilt = new Set();
 
   for (const width of widths) {
+    // The artboard's own map gives exact positions; other widths take order, sections and gaps from the nearest map.
+    const exact = pageMaps.find((m) => m.width === width);
+    const near = exact ?? [...pageMaps].sort((a, b) => Math.abs(a.width - width) - Math.abs(b.width - width) || b.width - a.width)[0];
+    const all = (near.map.sections ?? []).filter((s) => s && s.id);
+    const flow = all.filter((s) => !s.overlay);
     const { context, page } = await preparePage(width);
     const pos = await pagePositions(page, all.map((s) => s.id));
     const built = flow.filter((s) => pos[s.id]);
@@ -584,7 +629,7 @@ async function runPage() {
     const want = built.map((s) => s.id);
     if (order.join() !== want.join()) lines.push(`   - order: ours ${order.join(" → ")} ≠ design ${want.join(" → ")}`);
 
-    if (width === pageWidth) {
+    if (exact) {
       // Exact positions. Report the first section where the difference appears — everything below shifts with it.
       let firstOff = null;
       const rows = [];
@@ -617,7 +662,7 @@ async function runPage() {
 
     const bad = lines.some((l) => l.startsWith("   - "));
     issues += lines.filter((l) => l.startsWith("   - ")).length;
-    console.log(`[${width}] ${bad ? "ISSUES" : "OK"} · ${built.length}/${flow.length} sections on the page`);
+    console.log(`[${width}] ${bad ? "ISSUES" : "OK"} · ${built.length}/${flow.length} sections on the page${exact ? ` · exact y from ${exact.path}` : pageMaps.length > 1 ? ` · rules by ${near.path}` : ""}`);
     for (const l of lines) console.log(l);
     await context.close();
   }
@@ -630,11 +675,15 @@ if (pageMode) await runPage();
 
 // ---------- run ----------
 let total = 0;
-const atDesign = {}; // widths of spec elements at design width, for the "stretch" rule
+const atDesign = {}; // widths of spec elements at the primary artboard, for the "stretch" rule
 const ruleHits = {}; // rule issue text -> widths where it occurred
-console.log(`SECTION ${id} — ${url} — design ${designWidth}px${frameX || frameY ? ` at x${frameX} y${frameY}` : ""} in ${pageWidth}px${spec ? "" : " (no spec)"}`);
+const abLabel = (a) =>
+  `${a.viewport} (${a.dir}/${a.frameX || a.frameY || a.designWidth !== a.viewport ? `, frame ${a.designWidth}px at x${a.frameX} y${a.frameY}` : ""}${a.spec ? "" : ", no spec"})`;
+console.log(`SECTION ${id} — ${url} — artboards: ${artboards.map(abLabel).join(", ")}${copyUpdated ? " — copy updated" : ""}`);
 
 for (const width of widths) {
+  const ab = byWidth.get(width); // the artboard checked at this width, if any
+  const spec = ab?.spec;
   const { context, page, section } = await preparePage(width);
   if (!section) {
     console.log(`[${width}] NOT FOUND: no element with id="${id}"`);
@@ -646,32 +695,32 @@ for (const width of widths) {
   const buf = await section.screenshot({ path: shot });
   const lines = [];
 
-  if (width === pageWidth) {
+  if (ab) {
     if (spec?.elements) {
       const keys = Object.keys(spec.elements);
       const m = await measure(page, keys);
-      for (const k of keys) if (m[k]) atDesign[k] = m[k].w;
-      const { checks, fails } = compareSpec(spec.elements, m);
+      if (ab.primary) for (const k of keys) if (m[k]) atDesign[k] = m[k].w;
+      const { checks, fails } = compareSpec(spec.elements, m, ab);
       lines.push(`spec ${checks - fails.length}/${checks} OK`);
       for (const f of fails.slice(0, 12)) lines.push(`   - ${f}`);
       if (fails.length > 12) lines.push(`   … and ${fails.length - 12} more`);
       total += fails.length;
     }
-    if (spec?.copyUpdated) {
+    if (copyUpdated) {
       // /client-copy rewrote this section's rendered texts on purpose (the mark is set in step 4 of that skill):
       // the design is no longer the truth for the words, so the text map is skipped — geometry and rules still run.
       lines.push(`${lines.length ? "   " : ""}texts: skipped (copy updated after design — /client-copy)`);
     } else if (Array.isArray(spec?.texts) && spec.texts.length) {
-      const res = await checkTexts(page, spec.texts);
+      const res = await checkTexts(page, spec.texts, ab);
       const fails = res.filter((r) => r.fail);
       lines.push(`${lines.length ? "   " : ""}texts ${res.length - fails.length}/${res.length} OK`);
       for (const r of fails.slice(0, 12)) lines.push(`   - ${r.fail}`);
       if (fails.length > 12) lines.push(`   … and ${fails.length - 12} more`);
       total += fails.length;
     }
-    if (existsSync(designPngPath)) {
-      const d = await pixelDiff(buf.toString("base64"), readFileSync(designPngPath).toString("base64"));
-      const diffPath = join(OUT, `${id}-diff.png`);
+    if (existsSync(ab.png)) {
+      const d = await pixelDiff(buf.toString("base64"), readFileSync(ab.png).toString("base64"), ab);
+      const diffPath = join(OUT, ab.primary ? `${id}-diff.png` : `${id}-${width}-diff.png`);
       writeFileSync(diffPath, Buffer.from(d.png, "base64"));
       const bands = d.top.map((b) => `${b.from}–${b.to}px ${b.pct.toFixed(0)}%`).join(", ");
       lines.push(`${lines.length ? "   " : ""}pixel diff ${d.pct.toFixed(1)}%${bands ? ` (worst rows: ${bands})` : ""} → ${diffPath}`);
@@ -679,16 +728,16 @@ for (const width of widths) {
       if (d.zones.length)
         lines.push(`   red zones (x × y, relative to the frame): ${d.zones.map((z) => `${z.x1}–${z.x2} × ${z.y1}–${z.y2}`).join(" · ")}`);
       if (d.pct > DIFF_LIMIT) {
-        if (spec?.copyUpdated) {
+        if (copyUpdated) {
           lines.push(`   pixel diff ${d.pct.toFixed(1)}% > ${DIFF_LIMIT}% — info only (copy updated after design; red text areas are the new copy)`);
         } else {
           lines.push(`   - pixel diff ${d.pct.toFixed(1)}% > ${DIFF_LIMIT}%: open ${diffPath} and name what each red zone is before marking the section done`);
           total++;
         }
       }
-      if (!frameX && !frameY && Math.abs(d.oursH - d.designH) > 4) { lines.push(`   - height: ours ${d.oursH} ≠ design ${d.designH}`); total++; }
+      if (!ab.frameX && !ab.frameY && Math.abs(d.oursH - d.designH) > 4) { lines.push(`   - height: ours ${d.oursH} ≠ design ${d.designH}`); total++; }
     }
-  } else if (width > pageWidth && Object.keys(atDesign).length) {
+  } else if (width > widest && Object.keys(atDesign).length) {
     const m = await measure(page, Object.keys(atDesign));
     const stretched = Object.entries(atDesign)
       .filter(([k, w]) => k !== id && m[k] && m[k].w > w * 1.05)
@@ -698,7 +747,7 @@ for (const width of widths) {
   }
 
   const issues = await rules(page, width);
-  if (width === pageWidth) {
+  if (ab?.primary) {
     const noHover = await hoverCheck(page);
     if (noHover.length) issues.push(`no hover state: ${noHover.slice(0, 4).join(" | ")}${noHover.length > 4 ? ` … +${noHover.length - 4}` : ""}`);
   }
