@@ -49,6 +49,7 @@ Code for every step lives in `references/snippets.md`; symptoms → causes → f
      `gtag.js` is loaded ONLY when `IS_PRODUCTION`, the ID is set AND the visitor accepted analytics —
      on previews the buttons just remember the choice;
    - basic consent mode: no Google request at all before "Accept";
+   - browsers that send Global Privacy Control get no banner and no analytics (`respectGpc: true`);
    - categories: `necessary` (read-only) + `analytics` (off by default) — NO marketing / ads category
      (Google Ads is a separate task);
    - "Accept all" and "Reject all" on the first layer, equal weight (`equalWeightButtons: true`);
@@ -66,8 +67,9 @@ Code for every step lives in `references/snippets.md`; symptoms → causes → f
    link. No footer section → ask where it goes.
 
 ## Step 4 — CSP (`next.config.ts`)
-The CSP is a list with a comment per line — add each analytics domain as its own commented entry in the
-right directive, never rewrite the list. Exact domains: snippet "CSP" (they come from Umami's and
+The CSP is a list with a comment per line — extend the existing directive line with the analytics domains and
+put a `// + <service> (kit /analytics): …` comment line right above it — never touch the other entries (a
+directive is one string, so a domain can't get a line of its own). Exact domains: snippet "CSP" (they come from Umami's and
 Google's docs). Typical miss: the domain is in `script-src` but not in `connect-src` → the script loads,
 data is never sent. The banner itself needs no new domains.
 
@@ -88,7 +90,8 @@ Add an "Analytics" section in the site language, with `// PLACEHOLDER: review wi
 line above it (this skill gives no legal advice — the client owns the policy):
 - [U] Umami counts visits as aggregate statistics; no cookies, no personal profile. The existing
   "Cookies" section ("no cookies for tracking") stays true.
-- [G] Google Analytics 4, only with consent: cookies `_ga` and `_ga_<ID>`, Google as the processor,
+- [G] the necessary cookie `cc_cookie` that stores the visitor's choice (6 months); Google Analytics 4, only
+  with consent: cookies `_ga` and `_ga_<ID>`, Google as the processor,
   possible transfer of data to the USA, retention as set in GA, how to withdraw consent (the
   "Cookie settings" button). Rewrite the "Cookies" section accordingly — it is no longer true.
 Update `privacy.updated` to today's date.
@@ -98,7 +101,9 @@ Ask the user to start `pnpm dev` (the kit never starts servers itself), then:
 - `pnpm lint` and `pnpm typecheck` pass;
 - DevTools → Console: no "Refused to load / connect" CSP errors;
 - [U] nothing is sent to Umami locally — expected (test build);
-- [G] the banner shows on first visit; "Accept all" and "Reject all" look the same; the choice is
+- [G] check the banner by hand in a normal browser — Lighthouse, visual-check and Playwright never see it (the
+  library hides it from automated browsers, `hideFromBots`). The banner shows on first visit; "Accept all" and
+  "Reject all" look the same; the choice is
   remembered after reload; "Cookie settings" reopens the preferences; DevTools → Network shows no
   request to `google-analytics.com` / `googletagmanager.com` locally (test build) — with either answer.
 The real check ("a visit shows up", "reject → no Google requests") happens on the live site in
