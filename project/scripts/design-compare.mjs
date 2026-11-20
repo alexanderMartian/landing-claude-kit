@@ -143,38 +143,41 @@ if (doOffsets) {
   for (const s of sections) {
     rows.push({ mark: `#${s.id}`, specY: s.y, section: s.id, isSection: true });
     for (const t of (specs[s.id]?.texts ?? []).slice(0, 8))
-      rows.push({ mark: t.text.slice(0, 32), specY: s.y + t.y, section: s.id, text: t.text, x: t.x, w: t.w, align: t.align });
+      rows.push({ mark: t.text.slice(0, 32), specY: s.y + t.y, relY: t.y, section: s.id, text: t.text, x: t.x, w: t.w, align: t.align });
   }
   const live = await pages.live.evaluate((rows) => {
     const norm = (s) => String(s).toLowerCase().replace(/\s+/g, " ").trim();
-    const leaves = [...document.querySelectorAll("body *")].filter((e) => {
+    const leavesIn = (root) => [...root.querySelectorAll("*")].filter((e) => {
       if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return false;
       const r = e.getBoundingClientRect();
       return r.width > 0 && r.height > 0;
     });
-    return rows.map((row) => {
-      if (row.isSection) {
-        const el = document.getElementById(row.section);
-        if (!el) return null;
-        return Math.round(el.getBoundingClientRect().top + scrollY);
-      }
-      const want = norm(row.text);
-      const el = leaves.find((e) => norm(e.textContent).startsWith(want.slice(0, 24)));
-      if (!el) return null;
-      // Same "top of the first line box" formula as section-check / spec-from-html, so Δ is honest
-      // for texts inside padded elements (buttons, links).
+    // Same "top of the first line box" formula as section-check / spec-from-html, so Δ is honest
+    // for texts inside padded elements (buttons, links).
+    const textTop = (el) => {
       const s = getComputedStyle(el);
-      let top;
       if (/trim/.test(s.textBoxTrim || "") && !/none/.test(s.textBoxTrim || "")) {
-        top = el.getBoundingClientRect().top + parseFloat(s.borderTopWidth) + parseFloat(s.paddingTop);
-      } else {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        const first = range.getClientRects()[0] || range.getBoundingClientRect();
-        const lh = parseFloat(s.lineHeight);
-        top = Number.isFinite(lh) ? first.top - (lh - first.height) / 2 : first.top;
+        return el.getBoundingClientRect().top + parseFloat(s.borderTopWidth) + parseFloat(s.paddingTop);
       }
-      return Math.round(top + scrollY);
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const first = range.getClientRects()[0] || range.getBoundingClientRect();
+      const lh = parseFloat(s.lineHeight);
+      return Number.isFinite(lh) ? first.top - (lh - first.height) / 2 : first.top;
+    };
+    return rows.map((row) => {
+      const section = document.getElementById(row.section);
+      if (row.isSection) return section ? Math.round(section.getBoundingClientRect().top + scrollY) : null;
+      if (!section) return null;
+      // Only inside the text's own section (a menu item with the same words is not this text); among
+      // several matches the one nearest to its design y within the section.
+      const want = norm(row.text).slice(0, 24);
+      const sTop = section.getBoundingClientRect().top;
+      const hits = leavesIn(section).filter((e) => norm(e.textContent).startsWith(want));
+      if (!hits.length) return null;
+      const tops = hits.map(textTop);
+      const best = tops.reduce((b, t) => (Math.abs(t - sTop - row.relY) < Math.abs(b - sTop - row.relY) ? t : b));
+      return Math.round(best + scrollY);
     });
   }, rows);
   console.log(`OFFSETS @ ${width}px — ${specDir}/ vs ${liveUrl}`);
