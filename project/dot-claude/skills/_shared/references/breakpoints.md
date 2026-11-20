@@ -8,15 +8,20 @@
 | 1024 | tablet landscape / small laptop | `lg:` | desktop structure starts (split layouts, nav links) |
 | 1280 | laptop | `xl:` | desktop structure, fluid sizes still below design |
 | 1440 | large laptop | (`xl:`) | gutters ≥ 48 px — content must not touch edges |
-| 1920 | design frame | `3xl:` | equals Figma (spec + pixel diff) |
+| 1920 | primary artboard (the design width, usually 1920) | `3xl:` | equals the design (spec + pixel diff) |
 | 2560 | 2K / QHD | above `3xl` | content stops at design width, backgrounds full-bleed |
 
 `2xl:` (1536) stays available for rare in-between fixes.
 
+Every extra artboard (`design/<W>/` — a mobile / tablet frame, or a width an adaptive HTML reference was measured
+at) is checked by numbers too: the checked widths = this table + the artboard widths. A design wider than 1920 (2560)
+is simply the primary artboard: its values land on its own breakpoint (`--breakpoint-4xl: 160rem`) and nothing grows
+above it.
+
 ## Theme setup (`app/globals.css`, Tailwind v4)
 ```css
 @theme {
-  --breakpoint-3xl: 120rem;                 /* 1920 */
+  --breakpoint-3xl: 120rem;                 /* 1920 = primary artboard */
   --container-content: 75rem;               /* design content width, e.g. 1200 */
   --spacing-section: clamp(3rem, 1.962rem + 4.615vw, 7.5rem);   /* 48 → 120 */
   --text-display: clamp(2.25rem, 1.731rem + 2.308vw, 4.5rem);   /* 36 → 72 */
@@ -39,19 +44,21 @@ Tailwind v4 notes:
   </div>
 </section>
 ```
-- `--container-content` = width of the content column in the 1920 frame (frame width − left − right padding of the section's inner frame).
-- Gutters: 16 → 32 → 48 px. At 1920 the container is centered and the gutters are invisible, so 1920 still matches Figma.
+- `--container-content` = width of the content column in the primary frame (frame width − left − right padding of the section's inner frame).
+- Gutters: 16 → 32 → 48 px (with extra artboards: the section's side padding in each artboard). At the design width the container is centered and the gutters are invisible, so it still matches the design.
 - Full-bleed media (hero background, wide images) sit outside the container; everything readable sits inside.
-- Above 1920 nothing grows: fluid tokens stop at their max, the container stops at `max-w-content`. The 2560 check reports anything that stretched.
+- Above the widest artboard (usually 1920) nothing grows: fluid tokens stop at their max, the container stops at `max-w-content`. The 2560 check reports anything that stretched.
 
-## Fluid size formula (360 → 1920)
-For a value `D` at 1920 and a minimum `M` at 360:
+## Fluid size formula
+Two anchors — value `V1` at width `W1` (narrow end) and `V2` at `W2` (wide end), all in px:
 ```
-slope     = (D − M) / 1560
-intercept = M − slope × 360
-token     = clamp(M/16 rem, intercept/16 rem + slope×100 vw, D/16 rem)
+slope     = (V2 − V1) / (W2 − W1)
+intercept = V1 − slope × W1
+token     = clamp(V1/16 rem, intercept/16 rem + slope×100 vw, V2/16 rem)
 ```
-Check: at 1920 it returns exactly `D`, so the spec check passes. Ready values:
+At `W1` it returns exactly `V1`, at `W2` exactly `V2`, so both ends pass the spec check.
+**One artboard** (desktop only): `W2` = the design width, `V2` = the design value `D`; `W1` = 360, `V1` = a mobile
+minimum `M` from the tables below. Several artboards → the next section. Ready values for 360 → 1920:
 | D at 1920 | M at 360 | token | at 768 / 1280 / 1440 |
 |---|---|---|---|
 | 72 | 36 | `clamp(2.25rem, 1.731rem + 2.308vw, 4.5rem)` | 45 / 57 / 61 |
@@ -61,7 +68,44 @@ Check: at 1920 it returns exactly `D`, so the spec check passes. Ready values:
 
 Line height in tokens is a **ratio** (Figma px / font size), so it scales with the size.
 
+## Several artboards (`design/<W>/`)
+With more than one design width — Figma mobile / tablet frames, or an adaptive HTML reference measured with
+`spec-from-html.mjs --widths` — `section-check` compares numbers at every artboard width, so the values there must be
+exactly that artboard's.
+- **Anchors.** Every value gets one anchor per artboard: (artboard width, value from that artboard's spec). Between
+  two neighbouring anchors use the formula above. Below the narrowest artboard the clamp holds its value (360 gets the
+  375 value); above the widest nothing grows.
+- **Two artboards** (375 + 1920): one token, the formula with `W1` = 375 and `W2` = 1920.
+- **Three or more** (375 + 768 + 1920): one segment per pair of neighbours, switched at the lower artboard of the
+  segment:
+```css
+/* app/globals.css */
+@utility text-h2 {
+  font-size: clamp(2rem, 1.523rem + 2.036vw, 2.5rem);                   /* 32 @375 → 40 @768 */
+  @variant md { font-size: clamp(2.5rem, 2.167rem + 0.694vw, 3rem); }   /* 40 @768 → 48 @1920 */
+}
+```
+- **An artboard width that is not a theme breakpoint** (834, 1366): name it once in `@theme`
+  (`--breakpoint-tab: 52.125rem; /* 834 — tablet artboard */`) and switch segments and structure with that variant.
+- **The same value on every artboard** → a plain fixed value, no clamp.
+- **Steps** (`text-base xl:text-lg`) are fine as long as every switch lies between two artboards — each artboard must
+  see its own value.
+- **Structure** (columns, order, what is shown) at an artboard width = that artboard; switch it at the breakpoint at
+  or below that width (a tablet artboard at 768 with 2 columns → `md:grid-cols-2`). Between artboards:
+  `responsive-patterns.md`.
+- **Section spacing** takes its anchors from every artboard's map: `gapBefore` in `design/page.json` and in each
+  `design/<W>/page.json` (same section ids).
+
+### Line B: the reference's breakpoints are ours
+An adaptive reference switches its layout at its own `@media` boundaries (`spec-from-html.mjs --probe` lists them).
+Use the same widths, or the build drifts from the reference between the measured widths: `min-width: N` → a
+breakpoint at N, `max-width: N` → at N + 1. Tailwind's default `sm:` / `md:` / `lg:` (640 / 768 / 1024) cover the
+usual case; any other boundary gets a named breakpoint in `@theme`. Fluid values written in the reference
+(`clamp(32px, 5vw, 48px)`, `vw`, `%`) are copied as they are — they already give the measured value at every width;
+recompute nothing.
+
 ## Type: what is fluid, what steps
+Mobile minimums here are for a design without a mobile artboard; with one, its values are the minimums.
 | Design size at 1920 | Mobile minimum | How |
 |---|---|---|
 | display ≥ 56 | 36–40 | fluid token |
@@ -89,7 +133,7 @@ Figma section frames often sit at a distance from each other; that distance is n
 <ProductSection id="coffee-menu" className="mt-section-lg" … />
 <Promo className="mt-section-sm" />
 ```
-- Mobile minimum ≈ half of the design gap (never below 24 px). Name by size (`-sm`, `-lg`) or role (`-tight`).
+- Mobile minimum ≈ half of the design gap (never below 24 px) — without a mobile artboard; with one, its `gapBefore` from `design/<W>/page.json` (Several artboards above). Name by size (`-sm`, `-lg`) or role (`-tight`).
 - Margin, not padding: a section with a background must not grow into the gap.
 - `gapBefore: 0` → no class (sections touch in the design).
 - Verify with `node scripts/section-check.mjs --page`.

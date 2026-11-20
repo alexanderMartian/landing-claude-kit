@@ -7,10 +7,11 @@ Pick one pattern per block. "Signal" = what you see in `get_node` / the referenc
 2. **Never hide content or CTAs** on mobile. Only decor may hide (`hidden lg:block`). Hiding anything else → ask.
 3. **Alternating (zig-zag) layouts lose the alternation on mobile** — same order in every row.
 4. **No new dependencies** for sliders: use CSS scroll-snap (pattern 11) or a grid.
-5. **The desktop structure starts at `lg:` (1024)** unless the block is too dense — then `xl:`.
+5. **The desktop structure starts at `lg:` (1024)** unless the block is too dense — then `xl:` — or an artboard or the reference's `@media` boundaries say otherwise (rule 9).
 6. Decor must never cause horizontal scroll: anchor it to the container and put `overflow-x-clip` on the section.
 7. **Readability overlay on mobile is allowed:** text over a photo may get a gradient/scrim below `lg:` (`lg:hidden`) even if Figma has none — the crop changes on narrow screens. At 1920 the section stays identical to the design.
 8. **Spacing between sections** comes from `design/page.json` (`mt-section-*`, breakpoints.md), not from each section's own guess.
+9. **An artboard beats a pattern.** At every artboard width (`design/<W>/` — a mobile / tablet frame in Figma, or a width an adaptive reference was measured at) the layout is that artboard: columns, order, what is shown. Patterns only fill the widths between and around artboards (`breakpoints.md` → Several artboards). If an artboard contradicts a rule above (hides a CTA, reorders content), follow the artboard and say so in the responsive plan.
 
 ## 1. Header / navigation
 Signal: logo + row of links + button at the top. → 360–1023: logo + burger (shadcn `Sheet`, links stacked, CTA inside the sheet and optionally a small CTA next to the burger) · `lg:` links in a row. Sticky only if the design implies it. Burger button ≥ 44 px, `aria-label`.
