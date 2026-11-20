@@ -45,7 +45,8 @@ React Hook Form + Zod · Route Handlers: lead form via `FORM_PROVIDER` (resend |
 `app/api/subscribe` for the newsletter (Brevo; only when `Newsletter:` is not `no`) ·
 next/image · next/font · Metadata API — SEO scope by the `SEO:` switch (see `/seo-setup`) · pnpm.
 Analytics per the `Analytics:` switch: `umami` (cookieless script, site ID from the client) or `ga4` (only together
-with the cookie consent banner — GA4 must not load before consent); `no` → no analytics code at all.
+with the cookie consent banner — GA4 must not load before consent); `no` → no analytics code at all. Set up by
+`/analytics` in the qa phase.
 Hosting: Cloudflare Workers via the OpenNext adapter, built by Cloudflare from the GitHub repo on every push —
 no Vercel- or Netlify-specific features anywhere.
 GSAP only if the client asked for it. Sanity CMS only when `CMS: sanity` (not implemented in this kit version yet).
@@ -68,10 +69,10 @@ GSAP only if the client asked for it. Sanity CMS only when `CMS: sanity` (not im
 - `app/privacy/page.tsx` (every package), `app/not-found.tsx` (custom 404), `app/thank-you/page.tsx` (Standard+; deleted on Basic) — texts in `content/site.ts`
 - `app/api/contact/route.ts` — lead form endpoint (`FORM_PROVIDER` switch); `app/api/subscribe/route.ts` — newsletter signup (Standard+)
 - `components/ui/` — shadcn (generated; edit only when needed)
-- `components/` — `ContactForm`, `NewsletterForm` (deleted when `Newsletter: no`), `MessengerButton` (`messenger` in content), `SocialIcons` + `BrandIcon` (brand SVGs)
+- `components/` — `ContactForm`, `NewsletterForm` (deleted when `Newsletter: no`), `MessengerButton` (`messenger` in content), `SocialIcons` + `BrandIcon` (brand SVGs); added by `/analytics` only: `UmamiScript` (umami) or `CookieConsent` + `CookieSettingsButton` (ga4)
 - `components/sections/` — one file per landing section (Hero, Services, Pricing, FAQ, Contact…)
 - `content/site.ts` — ALL texts, links, prices, contacts, and the `business` object (name, address, phone, hours — footer and JSON-LD are both built from it). Components never hardcode copy.
-- `lib/` — `utils.ts` (cn), `schemas.ts` (Zod schemas shared by client and server), `site-url.ts` (SITE_URL + IS_PRODUCTION), `notify.ts` (server-only delivery to Resend / Slack / Telegram / Brevo with plain `fetch`)
+- `lib/` — `utils.ts` (cn), `schemas.ts` (Zod schemas shared by client and server), `site-url.ts` (SITE_URL + IS_PRODUCTION), `notify.ts` (server-only delivery to Resend / Slack / Telegram / Brevo with plain `fetch`), `analytics.ts` (added by `/analytics`: `trackEvent()` — forms report leads only through it, never call Umami / Google directly)
 - `wrangler.jsonc` (Worker name, IMAGES binding — the name and its self-reference are set by `/deploy`; `workers_dev` / `preview_urls` / `keep_vars` explained in its comments), `.node-version` (Node for Cloudflare builds), `open-next.config.ts` (adapter, kept empty), `public/_headers` (cache for static files)
 - `public/` — images, favicons (`public/images/<section-id>/` — per-section assets)
 - `design/` — design references, two shapes by `Design source:`.
@@ -90,7 +91,7 @@ GSAP only if the client asked for it. Sanity CMS only when `CMS: sanity` (not im
 - Animations: added at the end with `/animate` — CSS first (tokens in `globals.css`, `data-reveal` + one `RevealObserver`, hover via Tailwind classes), the Motion library only for what CSS can't do (exit, layout, drag); rich effects only when `Animations: rich`. Never animate the first screen on load; only transform/opacity; everything respects `prefers-reduced-motion`. Don't add animations while building sections.
 - Forms: one Zod schema in `lib/schemas.ts` → `zodResolver` on the client AND `safeParse` in the route handler. Add a honeypot field (validated loosely — the route answers a filled honeypot with a fake success). Return `{ ok: boolean, error?: string }`.
 - Server code calls external services with plain `fetch` (see `lib/notify.ts`), never their SDKs — a small Worker starts fast (Cloudflare allows 1 s of startup CPU). Visitor input goes out as plain text only (Slack: escape `& < >`).
-- Security headers and the CSP live in `next.config.ts`; the CSP is a list with a comment per line — add a service's domain as its own commented line, never rewrite the list. `'unsafe-eval'` stays dev-only.
+- Security headers and the CSP live in `next.config.ts`; the CSP is a list with a comment per line — add a service's domain to the right directive line with a comment line above it naming the service; never touch the other entries or rewrite the list. `'unsafe-eval'` stays dev-only.
 - Social icons: `<SocialIcons />` / `<BrandIcon />` with brand SVGs from Simple Icons (CC0). Lucide has no brand logos — use it only for generic UI icons.
 - `next` stays ≥ 16.2.3 and is updated together with `@opennextjs/cloudflare` (the adapter supports specific Next versions).
 - Secrets only in env vars: `FORM_PROVIDER`, `RESEND_API_KEY`, `SLACK_WEBHOOK_URL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `CONTACT_FROM_EMAIL`, `CONTACT_TO_EMAIL`, newsletter keys (`BREVO_API_KEY`, `BREVO_LIST_ID`). Never `NEXT_PUBLIC_` for secrets. Keep `.env.example` updated (it also lists `PRODUCTION_URL` — a Cloudflare build variable set only on launch day — and the public values `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_ENV` and, when used, `NEXT_PUBLIC_UMAMI_WEBSITE_ID` / `NEXT_PUBLIC_GA_ID`).
