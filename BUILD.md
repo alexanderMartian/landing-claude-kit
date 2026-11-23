@@ -25,6 +25,10 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
 - архів лише доповнюється: нові записи — в кінець, з датою; старе там не переписується і не видаляється;
 - перенесення в архів робиться в тому самому коміті, що й закриття картки чи зміна рішення.
 
+**Відкладене (з 2026-11-23, картка №23).** Спостереження з реальних проєктів, які ще не стали карткою, живуть у
+розділі «Відкладене» нижче (окремого KIT-TODO.md у v2 немає). Нове спостереження → туди: що зламалось (проєкт,
+дата) → що змінити · де · коли. Пункт узяли в роботу → він стає карткою в черзі й звідси видаляється (тим самим комітом).
+
 **Як почати нову сесію збірки kit'а** — скопіювати в новий чат і замінити останній рядок:
 
 ```
@@ -58,12 +62,12 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
 | 4 | `packages.md` | ✅ 2026-11-16 | `project/dot-claude/skills/landing/references/packages.md`: 3 пакети, перемикачі за замовчуванням, extras; розділ Fiverr Requirements-питань — порожній, дописати пізніше |
 | 5 | `project/.gitattributes` | ✅ 2026-11-15 | дослівна копія з v1 |
 | 6 | `project/dot-claude/settings.json` | ✅ 2026-11-15 | v1 + дозволи git/find/нових скриптів; deny без змін |
-| 7 | `scripts/section-check.mjs` | ✅ 2026-11-15 | v1 + 412, невідома властивість spec = issue, `copyUpdated`. Пізніше окремою карткою: uneven-wrap, hit-area ::after |
+| 7 | `scripts/section-check.mjs` | ✅ 2026-11-15 | v1 + 412, невідома властивість spec = issue, `copyUpdated`. Далі — №37 (uneven-wrap, hit-area ::after, дрібні мітки) |
 | 8 | `scripts/visual-check.mjs` | ✅ 2026-11-15 | v1 + `--widths` + 412; 2560 свідомо не додано (розтяг ловить section-check) |
 | 9 | `scripts/lighthouse-summary.mjs` | ✅ 2026-11-15 | дослівна копія з v1 (Lighthouse 13) |
 | 10 | `scripts/spec-from-html.mjs` | ✅ 2026-11-15 | НОВИЙ: міряє HTML-референс → page.json / *.spec.json / *.png; формули = section-check; `--section`, `--force` |
 | 11 | `scripts/design-compare.mjs` | ✅ 2026-11-15 | `--offsets`, `--measure`, `--shots`; працює і без референса |
-| 12 | `_shared/references/` (breakpoints, responsive-patterns) | ✅ 2026-11-15 | копії з v1; «мобільний апдейт» змісту — окремою карткою пізніше |
+| 12 | `_shared/references/` (breakpoints, responsive-patterns) | ✅ 2026-11-15 | копії з v1; «мобільний апдейт» змісту — №36 |
 | 13 | `skills/landing/` (оркестратор v2) | ✅ 2026-11-15 | фази intake → scaffold → build → qa → done, перемикачі, дві дизайн-лінії; qa: visual-qa → /seo-setup → /analytics → /animate → auditor → reviewer; done → /deploy |
 | 14 | `skills/figma-import/` | ✅ 2026-11-15 | v1 + `_shared`, `copyUpdated`, 412, hero через `preload` |
 | 15 | `skills/html-import/` | ✅ 2026-11-15 | НОВИЙ: дзеркало figma-import для лінії B (розмітка референса, spec лише зі spec-from-html.mjs) |
@@ -74,8 +78,8 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
 | 20 | `figma/mcp.json` | ✅ 2026-11-15 | копія v1 `.mcp.json` (figma-bridge); у kit'і без крапки, scaffold лінії A кладе як `.mcp.json` |
 | 21 | `landing-starter` (окремий репозиторій) | ✅ 2026-11-17 | template-репозиторій alexanderMartian/landing-starter (private): create-next-app + OpenNext, сторінки Privacy / 404 / thank-you, форми, файли kit'а всередині; перевірено (рішення «STARTER») |
 | 22 | Скіл `/deploy` | ✅ 2026-11-18 | `deploy/SKILL.md` (кроки 0–9, стан у `Deploy:`), `client-messages.md`, `troubleshooting.md`; starter: правило живий/тестовий, `[PREVIEW]`, wrangler.jsonc. Справжня перевірка — на тестових проєктах Олександра (рішення «ДЕПЛОЙ») |
-| 23 | `KIT-TODO.md` 2.0 | ⬜ | перенести лише живі ⬜ з v1 (потрібен файл v1 з диска D: — Олександр скидає або підключає папку) |
-| 24 | `README.md` | 🔄 | пишеться В КІНЦІ, коли всі інструменти працюють · 2026-11-17: ПОЧАТО — README.md у корені kit'а з розділом «How it works» (прості англ. слова: GitHub — головне місце; новий чат; ПК + git pull; starter оновлює Claude; нове замовлення; одне правило) і таблицею «що де». Повний посібник (скіли, агенти, процес замовлення) — наприкінці збірки; має посилатися на `tools/README.md`, не дублювати. Включити розділ про Figma MCP Bridge (сервер + плагін, див. «Нотатки → Figma MCP Bridge») |
+| 23 | KIT-TODO v1 → kit v2 (відкриті пункти) | ✅ 2026-11-23 | 27 відкритих пунктів v1 + 3 з «Next steps» звірено з v2 і перевірено другим чатом: живе → картки №34, №36, №37 і розділ «Відкладене»; окремого KIT-TODO.md у v2 немає (рішення Олександра); таблиця вердиктів — в архіві |
+| 24 | `README.md` | 🔄 | пишеться В КІНЦІ, коли всі інструменти працюють · 2026-11-17: ПОЧАТО — README.md у корені kit'а з розділом «How it works» (прості англ. слова: GitHub — головне місце; новий чат; ПК + git pull; starter оновлює Claude; нове замовлення; одне правило) і таблицею «що де». Повний посібник (скіли, агенти, процес замовлення) — наприкінці збірки; має посилатися на `tools/README.md`, не дублювати. Включити розділ про Figma MCP Bridge (сервер + плагін, див. «Нотатки → Figma MCP Bridge»). З KIT-TODO v1 (№23): Windows — Bash у Claude Code = Git Bash зі своїм PATH (nvm-sh), після оновлення Node перевірити `node -v` і всередині Claude; дизайн — HTML-файл (Claude Design) → html-import + design-compare, не figma-import |
 | 25 | Процес re-pull (дизайн секції змінився після верстки) | ⬜ | спроєктувати цілісно: що зі spec (перенесення `copyUpdated`), з текстами після /client-copy, з закомміченим кодом; зараз у figma-import лише побіжні згадки re-pull |
 | 26 | Мульти-артборд: мобільний/планшетний макет як другий вимірюваний spec | ✅ 2026-11-20 | кожна ширина-артборд → свій spec у `design/<W>/` (головна — `design/`): section-check, spec-from-html (`--probe` / `--widths`), design-compare (`--width`), figma-import (пошук і групування артбордів), html-import (зонд адаптивності, бандл), breakpoints (якорі на артбордах); starter db1ad13 (`.gitignore`); 26j — крок 7 дивиться скриншот ширини перемикання на десктопну структуру. Лінію B перевірено наскрізно в чаті на Nudge AI; лінію A — на першому замовленні з кількома артбордами (рішення «АРТБОРДИ») |
 | 27 | Багатосторінковість: додаткова сторінка за макетом | ⬜ | Premium (1 сторінка на вибір) і extra «Additional page $45». Зараз kit — одна сторінка (одна таблиця секцій, один page.json, section-check --page). Треба: таблиця секцій і page.json на кожну сторінку, figma-import/html-import/section-check з параметром сторінки. Типові Privacy/404/thank-you — НЕ тут, вони в starter (№21) |
@@ -85,13 +89,47 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
 | 31 | Kit на GitHub | ✅ 2026-11-17 | alexanderMartian/landing-claude-kit (private); чат-сесії працюють через GitHub (рішення «GITHUB») |
 | 32 | Автосинхронізація kit → starter (GitHub Actions) | ✅ 2026-11-17 | `.github/workflows/sync-starter.yml`: push зі змінами `project/**` → один PR у starter (гілка kit-sync, перебудовується з main); секрет STARTER_TOKEN у landing-claude-kit (fine-grained, лише landing-starter, ~1 рік — при auth-помилці замінити); журнали — `gh api repos/alexanderMartian/landing-claude-kit/actions/runs` |
 | 33 | Стиснення `BUILD.md` (архів історії) | ✅ 2026-11-20 | повна історія — `docs/build-archive.md` (знімок 2026-11-20 дослівно); тут лише чинний стан; правило архіву — у шапці |
+| 34 | Вади kit'а v2 (знайдено в №23) | ⬜ | `figma-mapping.md` → Text: Figma line height AUTO → `leading-[normal]` (зараз «leave default» / «omit» = 1.5 у Tailwind; лінія B уже так — html-import крок про line-height; Nudge AI: +33 px на сторінку; не `leading-normal` = 1.5) + підказка в `section-check.mjs`: однорядковий текст вищий за spec на 2–4 px → «line-height normal vs 1.5»; `agents/landing-auditor.md`: застаріле «Analytics is not checked» → перевірка за перемикачем `Analytics:` (№28). Змінює `project/` → PR у starter |
+| 35 | Нотатка Figma MCP Bridge | ✅ 2026-11-20 | «Нотатки → Figma MCP Bridge» (сервер через npx, версія у `figma/mcp.json`; плагін — `D:\ClaudeSettings\figma-mcp-bridge\plugin`, імпорт з manifest.json; версії мають збігатися) + примітка №24; коміт 7e07186 |
+| 36 | Мобільний апдейт: документи (`_shared/references/`, план кроку 4) | ⬜ | компактно, не переписування; тригер — Coffea Categories (`flex flex-wrap justify-center` → 3+1 на 412, пройшло всі перевірки). responsive-patterns: однакові елементи → `grid` з фіксованими колонками на брейкпоінт, `flex-wrap` лише для чипсів довільної довжини; `svh`/`dvh` замість `vh`; safe areas iPhone; каруселі з «підглядом» наступної картки; телефон горизонтально; новий патерн «плитки категорій» (2 колонки · `sm:` в один рядок · `lg:` дизайн); №11 — карусель з крапками (Coffea Testimonials: сервер рендерить сторінки карток, клієнтська карусель отримує `pages: ReactNode[]`; scroll-snap, крапки-кнопки 44 px до `lg` / 24 px з `lg` без накладання hit area, IntersectionObserver, ARIA каруселі, без перехоплення колеса). breakpoints: телефонні ширини 375–430 у таблиці ширин; малі плитки 4 → 2 колонки на 360, не 1. figma-import / html-import крок 4: колонка 412 у таблиці плану. Точкове дослідження (web.dev/MDN, NN/g, container queries Tailwind v4, Every Layout) проти 18 патернів — додати лише справжні прогалини. Змінює `project/` → PR у starter |
+| 37 | Нові правила `scripts/section-check.mjs` | ⬜ | кожне — з тестами на мокапах (добра / погана сторінка): uneven wrap (≥ 3 схожих дітей, рядки різної кількості 3+1 або колонки не збігаються → issue «use grid»; тест і на старій розмітці Coffea Categories); tap target з `::before/::after` (об'єднання бокса елемента й позиціонованих псевдоелементів перед порівнянням з 44/24 px; Nudge: пігулка 36 px + `after:-inset-y-1` досі репортиться); дрібний текст vs мітки (бейджі, uppercase eyebrow ≤ 3 слів, текст у `[aria-hidden]` мокапах → info, або задокументувати `data-allow-small` для них у breakpoints.md — зараз лише legal / captions). Змінює `project/` → PR у starter |
 
-### Рекомендований порядок (2026-11-20)
-1. **№23** `KIT-TODO.md` — малий; потрібен файл v1 з D:.
+### Рекомендований порядок (2026-11-23)
+1. **№34** вади — малий; виправляє суперечність ліній A і B.
 2. **№29** планове оновлення starter'а — до наступного реального замовлення.
 3. **№25** re-pull — бажано до перших замовлень (клієнти часто міняють дизайн).
-4. **№27** багатосторінковість — перед тим, як продавати Premium / «Additional page».
-5. **№24** `README.md` — останнім, коли все інше готове.
+4. **№36**, потім **№37** — мобільний апдейт (спершу правила в документах, потім перевірки під них).
+5. **№27** багатосторінковість — перед тим, як продавати Premium / «Additional page».
+6. **№24** `README.md` — останнім, коли все інше готове.
+
+## Відкладене — коли проєкт попросить
+
+Без номера, доки реальне замовлення не покаже потребу (правило — у шапці). ⬜ зробити · ⏳ ручне правило є, інструмента нема.
+
+- ⬜ **Продуктивність шрифтів** (Coffea, 2026-11-09). Коли: на проєкті CJK- або декоративний шрифт. `subsets: ["latin"]`
+  обмежує лише preload — CJK-шрифт (Reggae One, Noto Sans JP…) усе одно тягне всі unicode-range шматки (Coffea: 123
+  @font-face, ~99 KB CSS, що блокує рендер). Правило: CJK → `next/font/local` з одним latin woff2 (+ файл OFL);
+  `preload: false` для шрифтів не з першого екрана. Опційно: декоративний шрифт на 1–2 слова → glyph subset
+  (`pyftsubset … --text="…" --flavor=woff2`, 21 → 2 KB; перевірити Reserved Font Name в OFL; fontTools — новий
+  інструмент, спершу спитати). Coffea mobile 85 → 89 переважно звідси. Де: короткий perf-розділ у figma-import
+  крок 8 або landing-auditor; figma-mapping.md → Fonts. (LCP-картинка `preload` і AVIF — уже стандарт kit'а.)
+- ⏳ **Multiply-картинки, які треба анімувати.** Ручне правило є (figma-mapping.md → Paint, animate recipes: alpha PNG
+  під плаский колір секції). Скрипт (sharp, без нових залежностей) — лише якщо знадобиться часто.
+- ⬜ **visual-check і JS-бібліотеки анімацій.** Motion `x`/`y` пишуть стилі щокадру — їх бачить лише перевірка першого
+  екрана; reduced-motion бачить лише CSS + WAAPI. Коли: перший проєкт з Motion.
+- ⬜ **Агент `section-reviewer`** (свіжий контекст; замість пересилання звітів другому Claude): після кроку 7 отримує
+  вивід section-check, diff і 360-скриншоти, spec, код, `git status`; чеклист — що ловило зовнішнє рев'ю на Coffea;
+  вердикт PASS / FIX (≤ 2 раунди) / ASK USER. Потрібні: виняток із правила «без subagent'ів», вибір моделі. Коли:
+  зібрано чеклист з перших 2–3 секцій наступного проєкту.
+- ⬜ **Batch mode**: одна команда верстає всі ⬜ секції по черзі, кожну у свіжому subagent'і; уроки → спільний
+  `design/decisions.md`; один фінальний звіт. Разом із `section-reviewer`.
+- ⬜ **axe-core** (`@axe-core/playwright`) — повна перевірка WCAG у visual-qa. Нова залежність — лише з «так» Олександра.
+- ⬜ (опційно) **`figma-dump.mjs`**: JSON вузла через RPC Bridge у файл + стислий підсумок, щоб берегти контекст.
+  Коли: figma-import з'їдає забагато контексту.
+- ⬜ (опційно) **Контрольний прогін**: одна секція «голим» Figma MCP проти kit'а — той самий базовий коміт, окремий
+  `git worktree`, та сама модель, вимір section-check'ом. Коли: є час між замовленнями.
+- ⬜ **Поза kit'ом**: Figma MCP Bridge не віддає `leadingTrim` / `textAutoResize` у `get_node` → issue / PR у
+  gethopp/figma-mcp-bridge. `run_script` міг би їх прочитати, але вміє й редагувати — лишається забороненим.
 
 ## Прийняті рішення (чинні)
 
@@ -122,6 +160,7 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
   thank-you — Standard+. Додаткова сторінка — №27.
 - Відкрито: стандартний список Fiverr Requirements-питань (назва бізнесу, адреса, години, телефон, соцмережі,
   ціни / меню, головна дія) → у `packages.md`; відповіді йдуть у шапку `CLAUDE.md` і `content/site.ts`.
+  Серед питань — «чи є мобільний / планшетний макет?»: тоді він іде як артборд (рішення «АРТБОРДИ»; з KIT-TODO v1, №23).
 - Login / sign-in не входить у лендінг-пакети (окремий гіг «React/Next.js Tasks»).
 
 **Дизайн-лінії й перевірка верстки**
@@ -215,7 +254,8 @@ Basic $80 / Standard $130 / Premium $250, перемикачі за замовч
 ## Нотатки
 
 - Аналіз v1 (інструменти, суперечності, Vercel/Figma-залежності, оцінка KIT-TODO) зроблено 2026-11-14 у чаті;
-  ключові висновки вшиті в чергу та рішення вище.
+  ключові висновки вшиті в чергу та рішення вище. Відкриті пункти KIT-TODO v1 розібрано в №23 (2026-11-23) —
+  вердикт по кожному в архіві; файл v1 більше читати не треба.
 - STARTER (щоб нова сесія не шукала заново):
   · landing-starter живе на GitHub — https://github.com/alexanderMartian/landing-starter (private, Template repository).
     На диску D: його немає. Змінювати напряму (файли, яких немає в kit'і, напр. `content/site.ts`): add_repo (access
