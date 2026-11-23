@@ -41,7 +41,7 @@ A height that differs from Figma is a symptom: compare font size, line height, l
 | `fontSize` | type token (fluid for ≥ 32 px, .claude/skills/_shared/references/breakpoints.md) |
 | `lineHeight {unit: PIXELS, value}` | ratio = value / fontSize → in the token (`--text-*--line-height`) or `leading-[1.1]` |
 | `lineHeight {unit: PERCENT, value}` | ratio = value / 100 |
-| `lineHeight {unit: AUTO}` | ≈ 1.2; leave default unless the reference shows otherwise |
+| `lineHeight {unit: AUTO}` | `normal` — the font's own value (≈ 1.2, depends on the font). Never leave it to Tailwind: preflight sets 1.5 on the page and `text-*` sizes carry their own. Token: `--text-*--line-height: normal`; one-off: `leading-[normal]` (not `leading-normal` — that is 1.5). Nudge AI: +2–4 px on every one-line block, +33 px per page |
 | `letterSpacing {unit: PERCENT, value}` | `tracking-[value/100 em]` e.g. −2 % → `tracking-[-0.02em]` |
 | `letterSpacing {unit: PIXELS, value}` | em = value / fontSize |
 | `textAlignHorizontal` | `text-left / text-center / text-right` (avoid justify) |
@@ -127,7 +127,7 @@ Prefer these over hand-made menus, accordions and modals. `shadcn init` already 
 
 ## Spec values (for `design/<id>.spec.json`)
 Same rules for every extra artboard (`design/<W>/<id>.spec.json`): values from that artboard's nodes, `x`/`y` relative to that artboard's section frame.
-- `lineHeight` in px: PIXELS → value; PERCENT → fontSize × value / 100; AUTO → omit.
+- `lineHeight` in px: PIXELS → value; PERCENT → fontSize × value / 100; AUTO → omit (the px value of `normal` depends on the font; the element's `h` still catches a 1.5 line height).
 - `letterSpacing` in px: PIXELS → value; PERCENT → fontSize × value / 100.
 - `color` / `bg`: only solid fills with opacity 1 (the checker compares hex); skip gradients, images and semi-transparent fills.
 - `radius`: `cornerRadius` (top-left corner when `cornerRadii` differ).
