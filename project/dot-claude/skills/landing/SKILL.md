@@ -111,6 +111,8 @@ Take the first section marked 🔄, otherwise the first ⬜, and run the import 
 - line B (`claude-design`) → `html-import`. If that skill is not in `.claude/skills/` yet, say it
   is not installed in this kit version and stop.
 
+A row with `(change N)` in Notes belongs to a design change → `/redesign` continues it.
+
 When all sections are ✅ → run `node scripts/section-check.mjs --page` (must be OK), set
 `Phase: qa`. On line A also tell the user Figma is no longer needed:
 `Rename-Item .mcp.json .mcp.json.off` stops the Figma MCP Bridge server from starting in this
@@ -170,5 +172,7 @@ Report what's left.
   `references/packages.md` — never
   restate them here. Skills read the switches, not `Package:` (except the `portfolio` JSON-LD rule).
 - No implementation details here — they live in `figma-import`, `html-import`, `seo-setup`,
-  `analytics`, `animate`, `client-copy` and the agents.
+  `analytics`, `animate`, `client-copy`, `redesign` and the agents.
+- The client changed the design after sections were built (any phase, even after handover) → `/redesign`;
+  never re-pull sections by hand.
 - Don't skip phases. If the user asks to jump ahead, warn once in one line, then do what they ask.

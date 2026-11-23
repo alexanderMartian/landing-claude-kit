@@ -37,7 +37,7 @@ Package: <Basic | Standard | Premium | custom | portfolio>. Live URL: <https://.
 |---|---|---|---|---|---|
 | 1 | <filled by figma-import / html-import step 1> | `<id>` | <node-id; extra artboards: `· 375: <node-id>` (`375: —` = not on that artboard); — on line B> | ⬜ | |
 
-Status: ⬜ not started · 🔄 in progress · ✅ done (spec match at every artboard width + rules OK at 360–2560 + lint/typecheck + committed)
+Status: ⬜ not started · 🔄 in progress · ✅ done (spec match at every artboard width + rules OK at 360–2560 + lint/typecheck + committed) · Notes `re-pull (change N)` / `new (change N)` = a design change in progress (`/redesign` continues it)
 
 ## Stack
 Next.js (App Router) + TypeScript · Tailwind CSS · shadcn/ui · lucide-react · Motion (`motion/react`) ·
@@ -60,7 +60,7 @@ GSAP only if the client asked for it. Sanity CMS only when `CMS: sanity` (not im
 - `node scripts/section-check.mjs <section-id> [--widths 360,1920]` — one section vs `design/<id>.*` (and `design/<W>/<id>.*` at every extra artboard width) + layout rules at 360–2560 → `.qa/sections/`
 - `node scripts/section-check.mjs --page` — every section's position on the page vs `design/page.json` and each `design/<W>/page.json` (gaps between sections)
 - `node scripts/spec-from-html.mjs design/reference.html --probe [--width 1440]` — line B only: is the reference adaptive, its `@media` boundaries, proposed widths (writes nothing)
-- `node scripts/spec-from-html.mjs design/reference.html [--width 1920 | --widths 1440,768,375] [--section <id>] [--force]` — line B only: measure the annotated reference → `design/page.json`, `*.spec.json`, `*.png` (+ `design/<W>/` per extra width)
+- `node scripts/spec-from-html.mjs design/reference.html [--width 1920 | --widths 1440,768,375] [--section <id>] [--force | --keep-copy]` — line B only: measure the annotated reference → `design/page.json`, `*.spec.json`, `*.png` (+ `design/<W>/` per extra width)
 - `node scripts/design-compare.mjs [--offsets | --measure "<text>" | --shots [--section <id>]] [--width <W>]` — manual measuring helpers (beacons from specs, text positions, side-by-side shots); `--width` picks the artboard
 - shadcn component: `pnpm dlx shadcn@latest add <name>` (style `new-york`, see `components.json`)
 - `pnpm check:size` — OpenNext build for Cloudflare + Worker size (limit since 2026-09-04: 64 MiB uncompressed on every plan — "Total Upload" in the output; gzip is shown for reference only). Linux/CI only — on Windows Cloudflare builds it for you after push; don't run it locally
@@ -105,6 +105,8 @@ GSAP only if the client asked for it. Sanity CMS only when `CMS: sanity` (not im
 ## Decisions
 <!-- Deliberate choices with a date, one line each (accepted Lighthouse score, placeholder links, skipped features…).
      /client-copy adds a line here for every section whose copy it rewrote (the section's spec gets "copyUpdated": true);
+     /redesign adds a `design change N` line per run (revisions used) and a line when a section takes the client's
+     new copy from the design;
      /seo-setup adds the agreed keyword phrases. Reviewers and agents read this and must not report these as problems. -->
 
 ## Definition of Done
