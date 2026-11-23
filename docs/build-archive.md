@@ -472,3 +472,23 @@ landing-starter (`app/globals.css:8–13`, `--radius: 0.5rem`, шкалу не �
 Номер №35 зайнятий коміту `7e07186` (нотатка Figma MCP Bridge) — рядок у черзі дописано цією карткою.
 Примітки №7 («пізніше окремою карткою: uneven-wrap, hit-area ::after») і №12 («мобільний апдейт — окремою карткою
 пізніше») замінено посиланнями на №37 і №36.
+
+## 2026-11-23 — картка №34: вади kit'а v2 (знайдено в №23)
+
+План (з черги): `figma-mapping.md` → Text: Figma line height AUTO → `leading-[normal]` (було «leave default» / «omit»
+= 1.5 у Tailwind; лінія B уже так — html-import; Nudge AI: +33 px на сторінку; не `leading-normal` = 1.5) + підказка
+в `section-check.mjs` для 2–4 px на однорядковому тексті; `agents/landing-auditor.md`: застаріле «Analytics is not
+checked» → перевірка за перемикачем `Analytics:` (№28).
+
+- 34.1 `59b737c` figma-mapping.md: таблиця Text — AUTO = `normal` (власне значення шрифту ≈ 1.2): токен
+  `--text-*--line-height: normal` або `leading-[normal]`; ніколи не лишати Tailwind (preflight 1.5, `text-*` мають свою).
+  Spec values — AUTO і далі omit (px-значення `normal` залежить від шрифту; `h` елемента ловить 1.5).
+- 34.2 `e7a22f8` section-check.mjs: `normalHint` (текст вищий за spec; ours ≈ 1.45–1.55 × font size; дизайн без padding
+  / (рядки × font size) = 1.1–1.4) і `heightHint` (один рядок — спершу «normal», бо гілка trim «in between» називала цей
+  випадок хибно; кілька рядків — обидві причини). Перевірено на 8 випадках на числах (тимчасовий тест поза kit'ом);
+  перший прогін зловив помилку — рядки рахувались з padding, виправлено до коміту. Знайдено стару ваду v1: `trimHint`
+  рахує рядки з padding → записано в №37 разом із мокап-прогоном.
+- 34.3 landing-auditor.md: план змінено — замість власної перевірки аналітики (дубль правила code-reviewer, рядки
+  102–105; правило «кожне правило — в одному файлі») речення пояснює: аналітику перевіряє code-reviewer; локальна
+  збірка аудиту — тестова, Umami / GA4 не вантажаться (`IS_PRODUCTION`, analytics/references/snippets.md рядки 26 і 85),
+  банер схований від Lighthouse (`hideFromBots`) → оцінки їх не включають, включає PageSpeed Insights на живому сайті.
