@@ -31,8 +31,8 @@
 // A primary spec with top-level "copyUpdated": true (set by /client-copy after rewriting the section's texts) is
 // NOT overwritten without --force, and neither are that section's specs at the other widths — the mark covers
 // every artboard (section-check reads it from the primary spec only). --force writes clean specs and DROPS the mark;
-// --keep-copy writes new specs and KEEPS the mark in the primary spec (a /redesign re-pull with `copy: ours`: new
-// geometry, the rewritten copy stays). The report says which.
+// --keep-copy writes new specs and KEEPS the mark in the primary spec (a /redesign re-pull that keeps the copy
+// rewritten by /client-copy: new geometry, the rewritten copy stays). The report says which.
 //
 // The reference is served over a one-shot local HTTP server on 127.0.0.1 (file:// blocks module scripts,
 // so a reference that uses them would render wrong). The server dies when the script exits.

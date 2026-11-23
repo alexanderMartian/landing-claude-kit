@@ -1,6 +1,6 @@
 ---
 name: redesign
-description: Handles a design change after sections were built — the client changed the Figma file or sent a new HTML reference. Finds what changed (the user's list, the page map, design-diff screenshots on line A, a diff of the reference on line B), shows the list and stops, then re-pulls only the changed sections through figma-import / html-import, asks per section about copy rewritten by /client-copy, handles new / removed / reordered sections, tokens and new artboards, resets statuses and the phase, works on a branch when the site is live, and logs the change with the revision count. Use when the user runs /redesign or says the client changed the design.
+description: Handles a design change after sections were built — the client changed the Figma file or sent a new HTML reference. Finds what changed (the user's list, the page map, design-diff screenshots on line A, a diff of the reference on line B), shows the list and stops, then re-pulls only the changed sections through figma-import / html-import (copy rewritten by /client-copy stays unless the client changed the words in the design — then it asks), handles new / removed / reordered sections, tokens and new artboards, resets statuses and the phase, works on a branch when the site is live, and logs the change with the revision count. Use when the user runs /redesign or says the client changed the design.
 ---
 
 # /redesign — a design change after building
@@ -57,20 +57,20 @@ Order:      —
 Tokens:     --color-primary #5b5bf7 → #4f46e5
 Artboards:  + 768 (new tablet frame)
 Unchanged:  header, services, footer
-Copy:       pricing was rewritten by /client-copy — keep our copy, or take the design's?
 ```
 - Revisions: N of the package's `Revisions` in `.claude/skills/landing/references/packages.md`
   (`custom` / `portfolio` → "N, no package limit"). N > M → say: «ревізії пакета вичерпано — додаткова ревізія
   $15 (packages.md → Extras)»; charging is the user's decision. The user may say this change doesn't count
   (work in progress before delivery) → the Decisions line says `not counted`.
-- Wait for the OK: the user confirms the list (may add or drop rows) and answers every copy question —
-  keep **ours** (`copyUpdated` stays, only geometry is taken) or take the **design's** (the mark is dropped, the
-  design copy goes into `content/site.ts` and is checked again). Never decide it yourself.
+- Wait for the OK: the user confirms the list (may add or drop rows).
+- Copy rewritten by /client-copy (`copyUpdated`) needs no question here: the re-pull keeps it unless the client
+  changed the words of that section in the design — then the re-pull shows «було → стало» and asks
+  (`figma-import` / `html-import` → Re-pull → Copy).
 
 ## Step 4 — record, then one section at a time
 1. `CLAUDE.md`: Decisions line `YYYY-MM-DD — design change N (revisions: N of M, <Package>): changed hero,
-   pricing; new faq; removed testimonials; tokens; copy pricing: ours.` · changed rows → 🔄 with Notes
-   `re-pull (change N)` (+ `· copy: ours` / `· copy: design`) · new rows → ⬜ at their place with Notes
+   pricing; new faq; removed testimonials; tokens.` · changed rows → 🔄 with Notes
+   `re-pull (change N)` · new rows → ⬜ at their place with Notes
    `new (change N)` · `Phase:` qa / done → `build`. Line A: move the confirmed page maps from `.qa/redesign/`
    into `design/`. Commit `chore(design): start design change N`. Line B: then html-import → Re-pull →
    "Once per design change" (the new annotated reference) before the first section.
@@ -91,11 +91,11 @@ Copy:       pricing was rewritten by /client-copy — keep our copy, or take the
 - Order changed: the order in `app/page.tsx` and in the table; `mt-section-*` from the new `page.json`.
 
 ## Step 6 — finish
-- No row with `(change N)` left: clear those Notes marks (keep `copy:` decisions in Decisions only),
+- No row with `(change N)` left: clear those Notes marks,
   `node scripts/section-check.mjs --page` OK, `pnpm lint`, `pnpm typecheck`. Delete `.qa/redesign/`.
 - `Phase:` was qa / done → set `qa` and name what to rerun (never launch agents yourself): `visual-qa` — always;
   `/animate` — check reveals and hovers in the changed sections; `/seo-setup` — only if headings, the h1 or texts
-  behind the metadata changed; `/client-copy` — if a section took design copy that is lorem; `landing-auditor` —
+  behind the metadata changed; `/client-copy` — if a section took the client's new copy and it still needs work; `landing-auditor` —
   if new or heavier images came in.
 - On a branch: the user pushes it → the client gets the Version URL; after the client's OK the user merges it
   into `main` (that publishes). Give the commands with a one-line explanation each.
@@ -104,20 +104,20 @@ Copy:       pricing was rewritten by /client-copy — keep our copy, or take the
 ```
 Design change 2 ✅ (revisions 2 of 3) — hero, pricing re-pulled · faq added · testimonials removed · tokens updated
 Checks: section-check OK at every artboard width · page OK · lint / typecheck OK
-Copy: pricing — ours kept
+Copy: pricing — ours kept (design words unchanged)
 Next: visual-qa, then /animate check (hero, pricing, faq) · branch redesign-2 → Version URL for the client
 ```
 
 ## Stop and ask when
 Step 3 (always) · a section from the client's list shows no change in steps 2–2b (wrong frame? not saved in
 Figma?) · a section is missing from the new design (removed or renamed?) · `Figma file:` doesn't match the open
-file · new `@media` boundaries (line B) · a removed section is linked from the nav · a copy question unanswered ·
+file · new `@media` boundaries (line B) · a removed section is linked from the nav ·
 `git status` not clean · the site is live and the user wants to work on `main`.
 
 ## Don't
 - Don't re-pull or touch sections not confirmed in step 3.
 - Don't write into `design/` before step 3's OK — new screenshots and page maps wait in `.qa/redesign/`.
-- Don't set or drop `copyUpdated` without the user's answer.
+- Don't drop `copyUpdated` without the user's answer, and never set it yourself.
 - Don't rewrite a component from scratch: keep its `data-spec` keys, `<Reveal>` wrappers and anchors.
 - Don't push to `main` of a live site before the client's OK.
 - Count revisions, never decide about charging.

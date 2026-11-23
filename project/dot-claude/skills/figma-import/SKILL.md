@@ -11,7 +11,7 @@ description: Builds one landing section at a time from Figma artboards (a deskto
 3. **Figma once per section.** Pull everything into `design/` (primary) and `design/<W>/` (each extra artboard, `<W>` = its width) in step 3; later iterations never call Figma again.
 4. **One section per run, end to end:** desktop match → all widths → page positions → lint/typecheck → status → commit. Never start the next section in the same run.
 5. **Keep the Pro limit:** read at most ~5 images per section (budget below). Prefer text reports.
-6. **The spec and the tools describe the design, not our code.** Never change spec values, `scripts/` or `.claude/` to make a check pass. If a check looks wrong, report it — tool fixes go to the kit after review. Allowed spec edits: add a missing element from Figma; drop `h` of a content-driven block; fix a value that was copied wrong from Figma (say so in a `_note`). A top-level `"copyUpdated": true` set by /client-copy is sanctioned — never remove it (except a re-pull with `copy: design` — the user's answer, recorded by /redesign), and never set it yourself.
+6. **The spec and the tools describe the design, not our code.** Never change spec values, `scripts/` or `.claude/` to make a check pass. If a check looks wrong, report it — tool fixes go to the kit after review. Allowed spec edits: add a missing element from Figma; drop `h` of a content-driven block; fix a value that was copied wrong from Figma (say so in a `_note`). A top-level `"copyUpdated": true` set by /client-copy is sanctioned — never remove it (except a re-pull where the user chose the client's new texts — Re-pull → Copy), and never set it yourself.
 7. **Height comes from content.** No fixed heights on text, cards or sections (`references/figma-mapping.md` → Sizes). A height mismatch means typography or spacing is off — find which.
 
 ## Tools (MCP server `figma-bridge`, read-only)
@@ -164,9 +164,8 @@ Read `references/figma-mapping.md` and `.claude/skills/_shared/references/breakp
 - Propose the commit (`feat(<id>): build section from Figma`) with the file list. Commit only after the user says yes. After the commit `git status` must show nothing from this section.
 
 ## Re-pull (a built section whose design changed)
-Runs for a row whose Notes say `re-pull (change N)` — set by `/redesign`, which decides what to re-pull and has
-already asked the copy question (`copy: ours` / `copy: design`). Asked to re-pull directly → suggest `/redesign`
-(it logs the change and counts the revision).
+Runs for a row whose Notes say `re-pull (change N)` — set by `/redesign`, which decides what to re-pull. Asked to
+re-pull directly → suggest `/redesign` (it logs the change and counts the revision).
 1. **Step 3 again**, for every artboard that has the section (node ids from the table):
    - Reference image: `/redesign` left the new screenshot in `.qa/redesign/<id>.png` (`.qa/redesign/<W>/<id>.png`)
      → delete the old `design/<id>.png` and move the new one there. No new screenshot (step 2b skipped) → delete
@@ -175,11 +174,16 @@ already asked the copy question (`copy: ours` / `copy: design`). Asked to re-pul
      same commit.
    - Spec: rewrite `design/<id>.spec.json` (and `design/<W>/<id>.spec.json`) from the new `get_node` — elements
      still in the design keep their keys (they are the `data-spec` values in the code), new elements get new keys,
-     removed ones are dropped. `texts` always hold the new design copy.
-   - Copy: `copy: ours` → keep `"copyUpdated": true` and leave `content/site.ts` as it is (a text field the design
-     added → ask: the design text now, or `/client-copy` later). `copy: design` → drop `copyUpdated` and write the
-     new texts into `content/site.ts` as in step 3.4 (lorem → `// PLACEHOLDER` again). A section without the mark →
-     step 3.4 as usual.
+     removed ones are dropped. `texts` always hold the new design copy. A section with `"copyUpdated": true` keeps
+     the mark in the new primary spec for now (see Copy).
+   - **Copy.** A section without the mark → step 3.4 as usual (the design copy goes into `content/site.ts`).
+     A section with the mark (copy rewritten by /client-copy): compare only the words — the `text` values of the
+     new spec's `texts` with the old ones (`git show HEAD:design/<id>.spec.json`), positions ignored.
+     **Same words** → keep the mark, leave `content/site.ts` as it is, no question. **Different words** (the client
+     changed the copy in the design) → show «було → стало» of the changed texts and ask: take the client's texts
+     (drop the mark, write them into `content/site.ts` as in step 3.4, Decisions line
+     `YYYY-MM-DD — design change N: <id> took the client's copy from the design`) or keep ours (the mark stays).
+     A text field the design added → ask: the design text now, or `/client-copy` later.
 2. **What changed:** `git diff design/<id>.spec.json design/<W>/<id>.spec.json` → a «було → стало» table for the
    user (element · property · old → new; added / removed elements; changed texts).
 3. **Step 4 — the plan stop, for the changed blocks only**: each changed block with what changed and its pattern;
@@ -208,7 +212,7 @@ Next: /clear, then /figma-import <next section> (or /landing)
 ```
 
 ## Stop and ask when
-Bridge not reachable · font not on Google Fonts · flat design (no section frames) · section boundaries unclear · section frames overlap or a gap looks odd · a responsive choice hides or reorders content · frames close in width (< 10 %) or a frame that doesn't look like a page · an extra artboard's sections don't match the primary's 1:1 · a text differs between artboards · Vertical trim suspected (confirm in Figma) · text glyphs really overflow their box in Figma (real design error: ask — exact visual match with a commented compensation, or honest spacing) · still mismatching after 3 iterations.
+Bridge not reachable · font not on Google Fonts · flat design (no section frames) · section boundaries unclear · section frames overlap or a gap looks odd · a responsive choice hides or reorders content · frames close in width (< 10 %) or a frame that doesn't look like a page · an extra artboard's sections don't match the primary's 1:1 · a text differs between artboards · Vertical trim suspected (confirm in Figma) · a re-pull where the client changed the words of a section with `copyUpdated` · text glyphs really overflow their box in Figma (real design error: ask — exact visual match with a commented compensation, or honest spacing) · still mismatching after 3 iterations.
 
 ## Don't
 - Don't call `get_node` on the whole page, and don't re-pull a section unless its row says `re-pull (change N)`.

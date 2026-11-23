@@ -23,7 +23,7 @@ rules, verification discipline).
    reference → fix the attribute, re-run the script (`--section <id>`), never edit the JSON. The
    one sanctioned foreign mark is a top-level `"copyUpdated": true` set by /client-copy — the
    script respects it (won't overwrite without `--force`); never remove it (except `--force` on a
-   re-pull with `copy: design`), never set it yourself.
+   re-pull where the user chose the client's new texts — Re-pull → Copy), never set it yourself.
 4. **The reference is read whole ONCE** (step 1). After that read only the current section's
    fragment (line range between its `id` and the next section). Never re-read the full file for a
    section — the spec and `content/site.ts` are the memory.
@@ -197,9 +197,9 @@ Tokens sections still apply where they are not Figma-specific, plus
   only after the user says yes.
 
 ## Re-pull (a built section whose reference changed)
-Runs for a row whose Notes say `re-pull (change N)` — set by `/redesign`, which has already asked the copy question
-(`copy: ours` / `copy: design`) and had the user save the new export over `design/reference.orig.html`. Asked to
-re-pull directly → suggest `/redesign` (it logs the change and counts the revision).
+Runs for a row whose Notes say `re-pull (change N)` — set by `/redesign`, which decides what to re-pull and has had
+the user save the new export over `design/reference.orig.html`. Asked to re-pull directly → suggest `/redesign`
+(it logs the change and counts the revision).
 
 **Once per design change — rebuild the annotated reference** (`/redesign` step 4 runs it before the first section;
 skip when `design/reference.html` already carries the new markup):
@@ -213,12 +213,18 @@ skip when `design/reference.html` already carries the new markup):
 Commit `chore(design): new reference for design change N`.
 
 **Per section:**
-1. `node scripts/spec-from-html.mjs design/reference.html --widths <the same list> --section <id>`, plus
-   `--keep-copy` for `copy: ours` (re-measures and keeps `"copyUpdated": true`) or `--force` for `copy: design`
-   (drops the mark — the user's answer, recorded by /redesign). It rewrites `page.json` at every width too.
+1. `node scripts/spec-from-html.mjs design/reference.html --widths <the same list> --section <id>` — plus
+   `--keep-copy` when the section has `"copyUpdated": true` (re-measures and keeps the mark; see Copy). It rewrites
+   `page.json` at every width too.
 2. Images (step 3.2) only for new or changed pictures; a picture the section no longer uses → delete its file.
-   Copy: `copy: ours` → `content/site.ts` stays (a text field the design added → ask); `copy: design` or no mark →
-   step 3.3.
+   **Copy.** A section without the mark → step 3.3 as usual. A section with the mark (copy rewritten by
+   /client-copy): compare only the words — the `text` values of the new spec's `texts` with the old ones
+   (`git show HEAD:design/<id>.spec.json`), positions ignored. **Same words** → `content/site.ts` stays, no
+   question. **Different words** (the client changed the copy in the design) → show «було → стало» of the changed
+   texts and ask: take the client's texts (re-run step 1 with `--force` instead of `--keep-copy` — it drops the
+   mark — then step 3.3, Decisions line `YYYY-MM-DD — design change N: <id> took the client's copy from the
+   design`) or keep ours (nothing more to do). A text field the design added → ask: the design text now, or
+   `/client-copy` later.
 3. **What changed:** `git diff design/<id>.spec.json design/<W>/<id>.spec.json` → a «було → стало» table.
 4. Step 4 — the plan stop for the changed blocks only. Step 5 — edit the existing component: keep its `data-spec`
    keys, `<Reveal>` wrappers and `data-reveal`, anchors and the section `id`. Steps 6–8 as usual; status → ✅ and
@@ -251,7 +257,8 @@ CSS blocks tag renaming) · annotation diff shows anything beyond added attribut
 unknown · `--probe` says NOT / PARTLY ADAPTIVE (confirm desktop only or which widths) · new `@media`
 boundaries after a re-pull · font not on
 Google Fonts · a remote image won't download (auth, dead link) · a responsive choice hides or
-reorders content · a re-pull row without a `copy:` answer · still mismatching after 3 iterations.
+reorders content · a re-pull where the client changed the words of a section with `copyUpdated` · still
+mismatching after 3 iterations.
 
 ## Don't
 - Don't edit `design/reference.orig.html`, spec JSONs, `scripts/` or `.claude/` to pass a check.
