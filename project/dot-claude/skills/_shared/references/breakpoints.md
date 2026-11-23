@@ -4,6 +4,7 @@
 | Width | Device | Tailwind | What must hold |
 |---|---|---|---|
 | 360 | small Android (smallest we support) | base | one column, 16 px gutters, body ≥ 16 px, tap targets ≥ 44 px |
+| 412 | large phone (most common phones are 360–414) | base | still one column; small tiles 2 columns; nothing wider than the screen |
 | 768 | tablet portrait | `md:` | 2-column grids, still stacked hero |
 | 1024 | tablet landscape / small laptop | `lg:` | desktop structure starts (split layouts, nav links) |
 | 1280 | laptop | `xl:` | desktop structure, fluid sizes still below design |
@@ -12,6 +13,9 @@
 | 2560 | 2K / QHD | above `3xl` | content stops at design width, backgrounds full-bleed |
 
 `2xl:` (1536) stays available for rare in-between fixes.
+
+Phones in use (StatCounter, Aug 2026): 414, 360, 390, 393, 384 wide (US also 402). 360 and 412 cover the range;
+a targeted look at other phones: `node scripts/visual-check.mjs --widths 375,390,414,430`.
 
 Every extra artboard (`design/<W>/` — a mobile / tablet frame, or a width an adaptive HTML reference was measured
 at) is checked by numbers too: the checked widths = this table + the artboard widths. A design wider than 1920 (2560)
@@ -152,6 +156,7 @@ Figma section frames often sit at a distance from each other; that distance is n
 | 4 | 1 col | 2 cols | 4 cols (`lg:` or `xl:` if cards are text-heavy) |
 | 5–6 | 1 col | 2 cols | 3 cols |
 | logos 6–12 | 2–3 cols | 4 cols | design count in one row |
+| small tiles (icon + label) 4–8 | 2 cols (never 1) | 3–4 cols | design (`responsive-patterns.md` 19) |
 
 ## Media
 - Keep the Figma ratio: `aspect-[w/h]` with `next/image fill` + `sizes`.
@@ -168,3 +173,7 @@ Figma section frames often sit at a distance from each other; that distance is n
 
 ## Touch and forms (< 1024)
 Buttons and links ≥ 44 × 44 px (`min-h-11`), inputs `text-base` (16 px — prevents iOS zoom), button groups stack full-width (`w-full sm:w-auto`).
+- **Fixed to the bottom of the screen** (messenger button, sticky CTA, cookie banner): keep it ≥ 16 px above the
+  bottom edge and look at it on a real phone with gesture navigation — Chrome on Android (135+) draws the page
+  under the gesture bar once its own bottom bar hides. Covered there → add the safe area to the offset:
+  `bottom-[max(1rem,calc(env(safe-area-inset-bottom)+0.5rem))]`.
