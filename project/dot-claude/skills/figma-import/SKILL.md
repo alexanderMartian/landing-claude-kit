@@ -1,6 +1,6 @@
 ---
 name: figma-import
-description: Builds one landing section at a time from Figma artboards (a desktop frame plus optional mobile / tablet frames) through the Figma MCP Bridge — finds and groups the artboards, maps the page (sections + spacing per artboard), pulls the section once per artboard (spec + reference image + assets), plans responsive behaviour from the artboards and patterns, codes it mobile-first for 360–2560 px, verifies every artboard width by numbers and pixel diff, other widths by layout rules and the whole page by section positions, then commits. Use when the user runs /figma-import, asks to build a section from Figma, or /landing routes to the build phase.
+description: Builds one landing section at a time from Figma artboards (a desktop frame plus optional mobile / tablet frames) through the Figma MCP Bridge — finds and groups the artboards, maps the page (sections + spacing per artboard), pulls the section once per artboard (spec + reference image + assets), plans responsive behaviour from the artboards and patterns, codes it mobile-first for 360–2560 px, verifies every artboard width by numbers and pixel diff, other widths by layout rules and the whole page by section positions, then commits; also re-pulls a changed section for /redesign. Use when the user runs /figma-import, asks to build a section from Figma, or /landing routes to the build phase.
 ---
 
 # Figma import — one section per run
@@ -11,7 +11,7 @@ description: Builds one landing section at a time from Figma artboards (a deskto
 3. **Figma once per section.** Pull everything into `design/` (primary) and `design/<W>/` (each extra artboard, `<W>` = its width) in step 3; later iterations never call Figma again.
 4. **One section per run, end to end:** desktop match → all widths → page positions → lint/typecheck → status → commit. Never start the next section in the same run.
 5. **Keep the Pro limit:** read at most ~5 images per section (budget below). Prefer text reports.
-6. **The spec and the tools describe the design, not our code.** Never change spec values, `scripts/` or `.claude/` to make a check pass. If a check looks wrong, report it — tool fixes go to the kit after review. Allowed spec edits: add a missing element from Figma; drop `h` of a content-driven block; fix a value that was copied wrong from Figma (say so in a `_note`). A top-level `"copyUpdated": true` set by /client-copy is sanctioned — never remove it, and never set it yourself.
+6. **The spec and the tools describe the design, not our code.** Never change spec values, `scripts/` or `.claude/` to make a check pass. If a check looks wrong, report it — tool fixes go to the kit after review. Allowed spec edits: add a missing element from Figma; drop `h` of a content-driven block; fix a value that was copied wrong from Figma (say so in a `_note`). A top-level `"copyUpdated": true` set by /client-copy is sanctioned — never remove it (except a re-pull with `copy: design` — the user's answer, recorded by /redesign), and never set it yourself.
 7. **Height comes from content.** No fixed heights on text, cards or sections (`references/figma-mapping.md` → Sizes). A height mismatch means typography or spacing is off — find which.
 
 ## Tools (MCP server `figma-bridge`, read-only)
@@ -83,7 +83,7 @@ Steps 1–3 below run for the primary artboard into `design/`, then for every ex
 
 1. `get_node` with the section's node id. If the response is huge (≈150+ nodes), call `get_node` per direct child instead.
    - **Repeated section** (same structure as a section already built, e.g. a second product carousel): don't run steps 4–5 again. Read only the heading and text nodes, reuse the component, add the data, copy the spec with new keys/node ids, check. Any change to the shared component → agree with the user, then re-check every section that uses it.
-2. `save_screenshots` (Bridge never overwrites files — when re-pulling, `Remove-Item` the old ones first):
+2. `save_screenshots` (Bridge never overwrites files — delete the old file first; re-pull: see Re-pull):
    - reference: `{ nodeId: <section>, outputPath: "design/<id>.png", format: "PNG", scale: 1 }` (extra artboard: `"design/<W>/<id>.png"`)
    - photos → `public/images/<id>/<name>.jpg` (`format: "JPG"`, `scale: 2`); logos and illustrations → `.svg` (`format: "SVG"`). Generic icons → `lucide-react` instead of exporting. Kebab-case names.
    - Re-exported an asset in another format → delete the old file before the commit.
@@ -163,6 +163,33 @@ Read `references/figma-mapping.md` and `.claude/skills/_shared/references/breakp
 - **Commit = everything this section touched.** Run `git status`: every file this run changed or created must be in the list (component, `content/site.ts`, `app/page.tsx` / `app/layout.tsx` for fonts or placement, `app/globals.css`, `design/<id>.spec.json`, `design/page.json`, `design/<W>/<id>.spec.json` + `design/<W>/page.json` for every extra artboard, `public/images/<id>/`, `CLAUDE.md`). Ignored files (`design/*.png`, `.qa/`) stay out — never `git add -f`. (Coffea: a Testimonials commit missed the font in `layout.tsx` and the data in `site.ts` — it didn't build on its own.)
 - Propose the commit (`feat(<id>): build section from Figma`) with the file list. Commit only after the user says yes. After the commit `git status` must show nothing from this section.
 
+## Re-pull (a built section whose design changed)
+Runs for a row whose Notes say `re-pull (change N)` — set by `/redesign`, which decides what to re-pull and has
+already asked the copy question (`copy: ours` / `copy: design`). Asked to re-pull directly → suggest `/redesign`
+(it logs the change and counts the revision).
+1. **Step 3 again**, for every artboard that has the section (node ids from the table):
+   - Reference image: `/redesign` left the new screenshot in `.qa/redesign/<id>.png` (`.qa/redesign/<W>/<id>.png`)
+     → delete the old `design/<id>.png` and move the new one there. No new screenshot (step 2b skipped) → delete
+     the old one, then `save_screenshots` as in step 3.
+   - Assets: export only new or changed pictures; a picture the section no longer uses → delete its file in the
+     same commit.
+   - Spec: rewrite `design/<id>.spec.json` (and `design/<W>/<id>.spec.json`) from the new `get_node` — elements
+     still in the design keep their keys (they are the `data-spec` values in the code), new elements get new keys,
+     removed ones are dropped. `texts` always hold the new design copy.
+   - Copy: `copy: ours` → keep `"copyUpdated": true` and leave `content/site.ts` as it is (a text field the design
+     added → ask: the design text now, or `/client-copy` later). `copy: design` → drop `copyUpdated` and write the
+     new texts into `content/site.ts` as in step 3.4 (lorem → `// PLACEHOLDER` again). A section without the mark →
+     step 3.4 as usual.
+2. **What changed:** `git diff design/<id>.spec.json design/<W>/<id>.spec.json` → a «було → стало» table for the
+   user (element · property · old → new; added / removed elements; changed texts).
+3. **Step 4 — the plan stop, for the changed blocks only**: each changed block with what changed and its pattern;
+   unchanged blocks say "no change".
+4. **Step 5 — edit the existing component**, don't rewrite it: keep its `data-spec` keys, `<Reveal>` wrappers and
+   `data-reveal` from /animate, anchors and the section `id`; leave untouched code as it is.
+5. **Steps 6–8 as usual.** Status → ✅ and the `re-pull (change N)` mark removed from Notes; commit
+   `fix(<id>): design change N — <what changed>`. Report: the usual one + a line «Змінено: …»;
+   Next: `/clear`, then `/redesign`.
+
 ## Image budget per section
 `design/<id>.png` (0–1) · `<id>-diff.png` (1–2) · `<id>-360.png` (1) · switch width (0–1) · flagged widths (0–2) · per extra artboard: `design/<W>/<id>.png` (0–1) + `<id>-<W>-diff.png` (1). Never re-read `get_node` output — the spec files are the memory.
 
@@ -184,7 +211,7 @@ Next: /clear, then /figma-import <next section> (or /landing)
 Bridge not reachable · font not on Google Fonts · flat design (no section frames) · section boundaries unclear · section frames overlap or a gap looks odd · a responsive choice hides or reorders content · frames close in width (< 10 %) or a frame that doesn't look like a page · an extra artboard's sections don't match the primary's 1:1 · a text differs between artboards · Vertical trim suspected (confirm in Figma) · text glyphs really overflow their box in Figma (real design error: ask — exact visual match with a commented compensation, or honest spacing) · still mismatching after 3 iterations.
 
 ## Don't
-- Don't call `get_node` on the whole page, and don't re-pull a section unless the design changed.
+- Don't call `get_node` on the whole page, and don't re-pull a section unless its row says `re-pull (change N)`.
 - Don't edit spec values, `scripts/` or `.claude/` to pass a check (principle 6).
 - Don't put `h-*`, `max-h-*` + `overflow-hidden` or `line-clamp` on text to make it fit — even if the Figma frame has `clipsContent: true`.
 - Don't render `[PLACEHOLDER …]` or invented copy ("Customer Name", "Role") — design texts verbatim, markers in code comments.
