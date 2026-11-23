@@ -1,6 +1,6 @@
 ---
 name: html-import
-description: Builds one landing section at a time from an HTML reference page (design/reference.html, exported from Claude Design) — line B of the kit. Annotates the reference with section ids and data-spec marks, probes whether it is adaptive, generates the page map and per-section specs with scripts/spec-from-html.mjs at the design width and every confirmed extra width, plans responsive behaviour from the measured widths and patterns, codes the section mobile-first for 360–2560 px, verifies every measured width by numbers and pixel diff, other widths by layout rules and the whole page by section positions, then commits. Use when the user runs /html-import, asks to build a section from an HTML reference, or /landing routes to the build phase on the claude-design line.
+description: Builds one landing section at a time from an HTML reference page (design/reference.html, exported from Claude Design) — line B of the kit. Annotates the reference with section ids and data-spec marks, probes whether it is adaptive, generates the page map and per-section specs with scripts/spec-from-html.mjs at the design width and every confirmed extra width, plans responsive behaviour from the measured widths and patterns, codes the section mobile-first for 360–2560 px, verifies every measured width by numbers and pixel diff, other widths by layout rules and the whole page by section positions, then commits; also re-pulls a changed section for /redesign. Use when the user runs /html-import, asks to build a section from an HTML reference, or /landing routes to the build phase on the claude-design line.
 ---
 
 # HTML import — one section per run
@@ -22,7 +22,8 @@ rules, verification discipline).
    of `design/page.json` and `design/*.spec.json`. Wrong value in a spec = wrong annotation in the
    reference → fix the attribute, re-run the script (`--section <id>`), never edit the JSON. The
    one sanctioned foreign mark is a top-level `"copyUpdated": true` set by /client-copy — the
-   script respects it (won't overwrite without `--force`); never remove it, never set it yourself.
+   script respects it (won't overwrite without `--force`); never remove it (except `--force` on a
+   re-pull with `copy: design`), never set it yourself.
 4. **The reference is read whole ONCE** (step 1). After that read only the current section's
    fragment (line range between its `id` and the next section). Never re-read the full file for a
    section — the spec and `content/site.ts` are the memory.
@@ -195,14 +196,34 @@ Tokens sections still apply where they are not Figma-specific, plus
   and `page.json` of every extra width; ignored files stay out, never `git add -f`). Propose `feat(<id>): build section from reference` with the file list. Commit
   only after the user says yes.
 
-## Re-pull (the reference changed for this section)
-The user replaces `design/reference.html` (and the backup: new export → new
-`reference.orig.html`), annotation is restored on the new markup (attributes only, verified by
-diff), then `spec-from-html.mjs --section <id>` with the same `--widths` list as before. If the new
-reference's CSS changed, run `--probe` again first: new `@media` boundaries → show them and ask (the
-breakpoints and the measured widths may change; a dropped width's `design/<W>/` folder is deleted only
-with the user's OK). A spec with `copyUpdated` needs `--force` — only with the user's explicit OK,
-because it re-enables the text check against the reference copy.
+## Re-pull (a built section whose reference changed)
+Runs for a row whose Notes say `re-pull (change N)` — set by `/redesign`, which has already asked the copy question
+(`copy: ours` / `copy: design`) and had the user save the new export over `design/reference.orig.html`. Asked to
+re-pull directly → suggest `/redesign` (it logs the change and counts the revision).
+
+**Once per design change — rebuild the annotated reference** (`/redesign` step 4 runs it before the first section;
+skip when `design/reference.html` already carries the new markup):
+1. Copy `design/reference.orig.html` → `design/reference.html` (the old annotated file stays in git).
+2. Put the annotation back — attributes only, as in step 1.3. Unchanged sections get exactly the attributes they had
+   (`git show HEAD:design/reference.html`, that section's fragment only). Changed and new sections: elements still
+   there keep their keys, new elements get new keys, a new section gets its `id`. Verify with the step 1 word-diff
+   against `reference.orig.html` (no `-`, `+` only `id` / `data-spec`).
+3. The CSS changed → `--probe` first: new `@media` boundaries → show them and ask (the breakpoints and the measured
+   widths may change; a dropped width's `design/<W>/` folder is deleted only with the user's OK).
+Commit `chore(design): new reference for design change N`.
+
+**Per section:**
+1. `node scripts/spec-from-html.mjs design/reference.html --widths <the same list> --section <id>`, plus
+   `--keep-copy` for `copy: ours` (re-measures and keeps `"copyUpdated": true`) or `--force` for `copy: design`
+   (drops the mark — the user's answer, recorded by /redesign). It rewrites `page.json` at every width too.
+2. Images (step 3.2) only for new or changed pictures; a picture the section no longer uses → delete its file.
+   Copy: `copy: ours` → `content/site.ts` stays (a text field the design added → ask); `copy: design` or no mark →
+   step 3.3.
+3. **What changed:** `git diff design/<id>.spec.json design/<W>/<id>.spec.json` → a «було → стало» table.
+4. Step 4 — the plan stop for the changed blocks only. Step 5 — edit the existing component: keep its `data-spec`
+   keys, `<Reveal>` wrappers and `data-reveal`, anchors and the section `id`. Steps 6–8 as usual; status → ✅ and
+   the `re-pull (change N)` mark removed; commit `fix(<id>): design change N — <what changed>`.
+   Next: `/clear`, then `/redesign`.
 
 ## Image budget per section
 `design/<id>.png` (0–1) · `<id>-diff.png` (1–2) · `<id>-360.png` (1) · switch width (0–1) · flagged
@@ -230,7 +251,7 @@ CSS blocks tag renaming) · annotation diff shows anything beyond added attribut
 unknown · `--probe` says NOT / PARTLY ADAPTIVE (confirm desktop only or which widths) · new `@media`
 boundaries after a re-pull · font not on
 Google Fonts · a remote image won't download (auth, dead link) · a responsive choice hides or
-reorders content · `copyUpdated` spec would need `--force` · still mismatching after 3 iterations.
+reorders content · a re-pull row without a `copy:` answer · still mismatching after 3 iterations.
 
 ## Don't
 - Don't edit `design/reference.orig.html`, spec JSONs, `scripts/` or `.claude/` to pass a check.

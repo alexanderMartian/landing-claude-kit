@@ -72,7 +72,8 @@ Copy:       pricing was rewritten by /client-copy — keep our copy, or take the
    pricing; new faq; removed testimonials; tokens; copy pricing: ours.` · changed rows → 🔄 with Notes
    `re-pull (change N)` (+ `· copy: ours` / `· copy: design`) · new rows → ⬜ at their place with Notes
    `new (change N)` · `Phase:` qa / done → `build`. Line A: move the confirmed page maps from `.qa/redesign/`
-   into `design/`. Commit `chore(design): start design change N`.
+   into `design/`. Commit `chore(design): start design change N`. Line B: then html-import → Re-pull →
+   "Once per design change" (the new annotated reference) before the first section.
 2. **Tokens / breakpoints first** (they move every section): update `app/globals.css` as in figma-import step 2 /
    html-import, then `node scripts/section-check.mjs <id>` for EVERY built section and `--page`. A section that
    broke → 🔄 with `re-pull (change N)`. Commit `style(tokens): design change N`.
