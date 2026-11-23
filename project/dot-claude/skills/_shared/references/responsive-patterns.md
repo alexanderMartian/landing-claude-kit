@@ -12,6 +12,9 @@ Pick one pattern per block. "Signal" = what you see in `get_node` / the referenc
 7. **Readability overlay on mobile is allowed:** text over a photo may get a gradient/scrim below `lg:` (`lg:hidden`) even if Figma has none — the crop changes on narrow screens. At 1920 the section stays identical to the design.
 8. **Spacing between sections** comes from `design/page.json` (`mt-section-*`, breakpoints.md), not from each section's own guess.
 9. **An artboard beats a pattern.** At every artboard width (`design/<W>/` — a mobile / tablet frame in Figma, or a width an adaptive reference was measured at) the layout is that artboard: columns, order, what is shown. Patterns only fill the widths between and around artboards (`breakpoints.md` → Several artboards). If an artboard contradicts a rule above (hides a CTA, reorders content), follow the artboard and say so in the responsive plan.
+10. **Equal items → `grid` with a fixed column count per breakpoint** (`grid grid-cols-2 sm:grid-cols-4`). `flex-wrap` only for items of free length (tags, chips, inline links): with equal items it leaves rows of 3 + 1 and columns that don't line up (Coffea Categories: 3 + 1 at 412, 2 + 2 misaligned at 375).
+11. **Screen-based heights: `svh`, and only as a minimum** — `min-h-[70svh]`. Never `h-screen` / `100vh` (it jumps as the address bar shows and hides) and never a fixed height on a block with text: a phone held sideways (≈ 844 × 390) is wide but very short. `dvh` only for a full-screen overlay (mobile menu); an overlay taller than the screen scrolls (`overflow-y-auto`).
+12. **Container queries** (`@container` on a parent + `@md:` on children, built into Tailwind v4) only for a component that sits in slots of different widths (the same card in a 3-column grid and in a narrow column). Sections and the page structure use the screen breakpoints.
 
 ## 1. Header / navigation
 Signal: logo + row of links + button at the top. → 360–1023: logo + burger (shadcn `Sheet`, links stacked, CTA inside the sheet and optionally a small CTA next to the burger) · `lg:` links in a row. Sticky only if the design implies it. Burger button ≥ 44 px, `aria-label`.
@@ -24,7 +27,7 @@ Headline uses the fluid display token; CTA group stacks full-width on mobile.
 Signal: full-width image fill, centered text on top. → image full-bleed `fill object-cover`, a gradient/overlay token so text stays readable at every width (the crop changes), text centered in the container, min height `min-h-[70svh] lg:min-h-[design]`. Export the image at scale 2.
 
 ## 4. Card grid
-Signal: N similar children (same component / same size), horizontal or wrapped. → `grid` with columns from the breakpoints table (1 → 2 → N). Cards: same internal padding at all widths, equal heights (`h-full` + flex column, CTA pinned with `mt-auto`).
+Signal: N similar children (same component / same size), horizontal or wrapped. → `grid` with columns from the breakpoints table (1 → 2 → N) — never `flex-wrap` for equal cards (rule 10). Cards: same internal padding at all widths, equal heights (`h-full` + flex column, CTA pinned with `mt-auto`).
 
 ## 5. Feature list (icon + title + text rows)
 Signal: repeated small icon + text groups. → mobile: single column, icon left of text (`flex gap-4`) or icon above for centered designs · `md:` 2 cols · `lg:` design count.
@@ -45,7 +48,8 @@ Signal: row of small logos. → mobile: `grid grid-cols-3` (or 2), logos `h-8 w-
 Signal: 2–4 plan cards, one highlighted. → mobile: stacked cards in design order (highlighted plan keeps its accent, no reordering without asking) · `md:` 2 cols when 2 or 4 plans · `lg:` design. Feature comparison tables → keep a table inside `overflow-x-auto` with a sticky first column, or convert to per-plan lists (ask).
 
 ## 11. Testimonials / horizontal list wider than the screen
-Signal: row of quotes or cards that wouldn't fit in 360. → mobile: CSS scroll-snap row (`flex overflow-x-auto snap-x snap-mandatory gap-4 -mx-4 px-4`, children `snap-start shrink-0 basis-[85%]`) or a simple stack · `lg:` grid as in design. The scroller lives inside the section — no page overflow.
+Signal: row of quotes or cards that wouldn't fit in 360. → mobile: CSS scroll-snap row (`flex overflow-x-auto snap-x snap-mandatory gap-4 -mx-4 px-4`, children `snap-start shrink-0 basis-[85%]`) — the next card peeks in, the strongest "there is more" cue (dots alone are easy to miss) — or a simple stack · `lg:` grid as in design. The scroller lives inside the section — no page overflow. The last card within 3–4 swipes (more items → a stack or "show more"); never auto-advance.
+**With dots (the design draws them):** the section stays a Server Component and renders the cards; a small client `<Carousel>` gets them as `pages: ReactNode[]` and adds only: the scroll-snap track; dots as `<button>`s — a small visible dot inside a transparent hit area ≥ 44 px below `lg:`, ≥ 24 px from `lg:`, hit areas never overlapping; the current dot from an `IntersectionObserver` on the slides (`aria-current="true"`); a dot click scrolls to its slide (`scrollIntoView({ inline: "start" })`, smooth only without reduced motion). Markup (W3C APG carousel): wrapper `aria-roledescription="carousel"` + `aria-label` (the section heading); each slide `role="group"`, `aria-roledescription="slide"`, `aria-label="2 of 5"`; each dot `aria-label="Show slide 2 of 5"`. Arrows, if drawn, are labelled `<button>`s. Never hijack the mouse wheel or vertical swipes. No new dependency.
 
 ## 12. FAQ
 Signal: list of questions, often title on the left and list on the right. → shadcn `Accordion` (single, collapsible) · mobile: title above the list · `lg:` 2 columns as in design.
@@ -68,5 +72,8 @@ Signal: 2+ buttons in a row. → mobile: `flex flex-col gap-3`, each `w-full` ·
 ## 18. Media embeds (video, map)
 → `aspect-video w-full`, lazy (`loading="lazy"`), poster image for video.
 
+## 19. Category tiles (icon + 1–2 word label)
+Signal: 4–8 small equal tiles in one row on desktop. → 360: `grid grid-cols-2` (never one column, never `flex-wrap` — rule 10) · `sm:` one row when they fit (4 tiles → `sm:grid-cols-4`; 6–8 → `sm:grid-cols-3`, `md:grid-cols-4`) · `lg:` design. Tiles keep equal widths at every width. Coffea Categories: `grid grid-cols-2 sm:grid-cols-4 lg:flex …`.
+
 ## Writing the plan
-For every block: pattern number + what happens at 360 / 768 / 1280 / ≥1920. If no pattern fits, describe the closest one and adapt; if the adaptation changes content, ask.
+For every block: pattern number + what happens at 360 / 412 / 768 / 1280 / ≥1920. If no pattern fits, describe the closest one and adapt; if the adaptation changes content, ask.
