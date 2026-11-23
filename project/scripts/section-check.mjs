@@ -26,7 +26,7 @@
 // Widths = the standard list + every artboard width (no duplicates); --widths replaces the whole list.
 // At every width it runs layout rules (overflow, small text, tap targets, overlaps, clipped text, upscaled images,
 // invisible blocks); above the widest artboard it reports content that stretched. A text height mismatch that
-// matches the Figma "Vertical trim" signature gets a hint.
+// matches the Figma "Vertical trim" signature or a 1.5 line height where the design has `normal` gets a hint.
 // Page mode: at every artboard width every built section must start at that artboard's y (±2 px); at other widths
 // (rules from the nearest artboard's map) sections that have a gap in the design must not touch, and no section may
 // overlap the next one.
@@ -291,7 +291,7 @@ function compareSpec(specEls, measured, ab) {
       else if (prop === "fontWeight") ok = Number(exp) === act;
       else if (prop in TOL) ok = typeof act === "number" && Math.abs(act - Number(exp)) <= TOL[prop];
       else { fails.push(`${key} ${prop}: unknown property in spec — fix the spelling (not checked)`); continue; } // typo guard: a silent skip would look like a passed check
-      if (!ok) fails.push(`${key} ${prop}: ours ${act} ≠ design ${exp}${prop === "h" ? trimHint(got, Number(exp)) : ""}`);
+      if (!ok) fails.push(`${key} ${prop}: ours ${act} ≠ design ${exp}${prop === "h" ? heightHint(got, Number(exp)) : ""}`);
     }
   }
   return { checks, fails };
@@ -321,6 +321,31 @@ function trimHint(got, want) {
   if (want > hi && want < lines * lh)
     return ` → text box shorter than ${lines} × ${lh} but taller than trimmed text: maybe Vertical trim + fixed-height box, or wrapping differs — ask the user to check Vertical trim and resizing (Hug / Fixed) in Figma`;
   return "";
+}
+
+// Tailwind sets line-height 1.5 (preflight and the text-* sizes); Figma "Auto" and an HTML reference without a
+// line-height mean `normal` (≈ 1.1–1.4 × font size, font-dependent) → every line of ours is taller.
+// Signature: ours ≈ 1.5 × font size and the design height (padding removed) / (lines × font size) is in 1.1–1.4.
+function normalHint(got, want) {
+  const lh = Number(got.lineHeight), fs = Number(got.fontSize);
+  if (!got.isText || !(lh > 0) || !(fs > 0) || want >= got.h) return "";
+  if (lh / fs < 1.45 || lh / fs > 1.55) return "";
+  const pad = (Number(got.paddingTop) || 0) + (Number(got.paddingBottom) || 0);
+  const lines = Math.max(1, Math.round((got.h - pad) / lh));
+  const ratio = (want - pad) / (lines * fs);
+  if (ratio < 1.1 || ratio > 1.4) return "";
+  return ` → line height: ours ${lh} = 1.5 × ${fs}, design ≈ ${Math.round(ratio * 100) / 100} × font size — looks like \`normal\` (Figma "Auto" or no line-height in the reference): use leading-[normal] or the token's --line-height: normal (not leading-normal = 1.5)`;
+}
+
+// One line: the "normal" and the Vertical trim ranges don't overlap, and the trim "in between" branch would
+// misname a 1.5 line height — so "normal" is checked first. Several lines: both can fit → show both.
+function heightHint(got, want) {
+  const normal = normalHint(got, want), trim = trimHint(got, want);
+  const pad = (Number(got.paddingTop) || 0) + (Number(got.paddingBottom) || 0);
+  const lines = Math.max(1, Math.round((got.h - pad) / Number(got.lineHeight)) || 1);
+  if (lines === 1) return normal || trim;
+  if (normal && trim) return ` → two possible causes:${normal.slice(2)};${trim.slice(2)}`;
+  return normal || trim;
 }
 
 // ---------- text map: every Figma text must be on the page at its place ----------
