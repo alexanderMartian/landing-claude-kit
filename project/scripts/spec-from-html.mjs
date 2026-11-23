@@ -8,7 +8,7 @@
 //
 // Usage:
 //   node scripts/spec-from-html.mjs <reference.html> --probe [--width 1440]
-//   node scripts/spec-from-html.mjs <reference.html> [--width 1920 | --widths 1440,768,375] [--section <id>] [--force]
+//   node scripts/spec-from-html.mjs <reference.html> [--width 1920 | --widths 1440,768,375] [--section <id>] [--force | --keep-copy]
 //
 // --probe writes nothing. It lists the reference's width @media boundaries (min-width / max-width, also the
 // `width >= …` range syntax; em/rem × 16), splits the widths into ranges, proposes one width per range (a standard
@@ -31,7 +31,8 @@
 // A primary spec with top-level "copyUpdated": true (set by /client-copy after rewriting the section's texts) is
 // NOT overwritten without --force, and neither are that section's specs at the other widths — the mark covers
 // every artboard (section-check reads it from the primary spec only). --force writes clean specs and DROPS the mark;
-// the report says so.
+// --keep-copy writes new specs and KEEPS the mark in the primary spec (a /redesign re-pull with `copy: ours`: new
+// geometry, the rewritten copy stays). The report says which.
 //
 // The reference is served over a one-shot local HTTP server on 127.0.0.1 (file:// blocks module scripts,
 // so a reference that uses them would render wrong). The server dies when the script exits.
@@ -47,14 +48,19 @@ const flag = (name) => {
 };
 const VALUE_FLAGS = ["width", "widths", "section"];
 const force = argv.includes("--force");
+const keepCopy = argv.includes("--keep-copy");
 const probe = argv.includes("--probe");
 const htmlArg = argv.find((a, i) => !a.startsWith("--") && !VALUE_FLAGS.includes(argv[i - 1]?.slice(2)));
 const USAGE = [
   "Usage: node scripts/spec-from-html.mjs <reference.html> --probe [--width 1440]",
-  "       node scripts/spec-from-html.mjs <reference.html> [--width 1920 | --widths 1440,768,375] [--section <id>] [--force]",
+  "       node scripts/spec-from-html.mjs <reference.html> [--width 1920 | --widths 1440,768,375] [--section <id>] [--force | --keep-copy]",
 ].join("\n");
 if (!htmlArg) {
   console.log(USAGE);
+  process.exit(2);
+}
+if (force && keepCopy) {
+  console.log("Use either --force (drop the copyUpdated mark) or --keep-copy (keep it), not both.");
   process.exit(2);
 }
 const htmlPath = resolve(htmlArg);
@@ -336,10 +342,14 @@ const marked = new Set(); // section ids whose primary spec carries "copyUpdated
 if (existsSync("design"))
   for (const f of readdirSync("design").filter((f) => f.endsWith(".spec.json")))
     if (readSpec(join("design", f))?.copyUpdated === true) marked.add(basename(f, ".spec.json"));
+const keepTargets = [...marked].filter((id) => !onlySection || id === onlySection);
+const keepWarning = keepCopy && !probe && !keepTargets.length
+  ? `--keep-copy changes nothing: no ${onlySection ? `"copyUpdated" mark on ${onlySection}` : 'section has a "copyUpdated" mark'}`
+  : null;
 
 // ---------- measure every width ----------
 const out = []; // report lines
-const warnings = [];
+const warnings = keepWarning ? [keepWarning] : [];
 let checkedIds = false;
 for (const w of widths) {
   const dir = dirOf(w);
@@ -386,8 +396,8 @@ for (const w of widths) {
   const targets = (onlySection ? found.filter((s) => s.id === onlySection) : found);
   for (const s of targets) {
     const specPath = join(dir, `${s.id}.spec.json`);
-    if (marked.has(s.id) && !force) {
-      out.push(`  ${s.id}: SKIPPED — primary spec has "copyUpdated": true (texts rewritten by /client-copy; the mark covers every width); use --force to overwrite`);
+    if (marked.has(s.id) && !force && !keepCopy) {
+      out.push(`  ${s.id}: SKIPPED — primary spec has "copyUpdated": true (texts rewritten by /client-copy; the mark covers every width); use --keep-copy (new specs, keep the mark) or --force (drop it)`);
       continue;
     }
     if (!s.visible) {
@@ -420,13 +430,15 @@ for (const w of widths) {
     // frame.pageWidth, or section-check would run the design check in a shrunken viewport (= the box width).
     const frame = { width: s.w, height: s.height };
     if (s.w < w - 1) frame.pageWidth = w;
-    const spec = { section: s.id, frame, elements, texts };
+    const keepMark = keepCopy && marked.has(s.id) && w === primaryWidth; // the mark lives in the primary spec only
+    const spec = keepMark ? { section: s.id, copyUpdated: true, frame, elements, texts } : { section: s.id, frame, elements, texts };
     writeFileSync(specPath, JSON.stringify(spec, null, 2) + "\n");
     await page.locator(`[id=${JSON.stringify(s.id)}]`).screenshot({ path: join(dir, `${s.id}.png`) });
     const note = [];
     if (!s.specKeys.length) note.push("no [data-spec] in the reference — only the section box is checkable, add data-spec to key elements");
     if (hidden.length) note.push(`hidden at ${w}: ${hidden.join(", ")}`);
     if (force && marked.has(s.id) && w === primaryWidth) note.push('"copyUpdated" mark DROPPED by --force — texts will be checked against this reference again');
+    if (keepMark) note.push('"copyUpdated" mark KEPT (--keep-copy) — texts stay skipped by section-check');
     out.push(`  ${s.id}: ${Object.keys(elements).length} elements · ${texts.length} texts · ${dir}/${s.id}.png${note.length ? ` — ${note.join("; ")}` : ""}`);
   }
   await context.close();
