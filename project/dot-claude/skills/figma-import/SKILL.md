@@ -122,9 +122,10 @@ Steps 1–3 below run for the primary artboard into `design/`, then for every ex
 **Step 3 is finished before the plan:** spec (elements + texts) for every artboard, texts in `content/site.ts` and asset files are written. "No code before OK" means no component code — data files are part of step 3.
 Read `.claude/skills/_shared/references/responsive-patterns.md`. Split the section into blocks, pick one pattern per block, post the plan in Ukrainian (max 8 lines) — starting with what step 3 wrote (`design/footer.spec.json — 12 elements, 20 texts · design/375/footer.spec.json — 9 elements, 20 texts · 4 icons in public/images/footer/`) — **and stop**. A column at an artboard width says `artboard` (the layout is that artboard, rule 9); patterns fill only the other widths:
 ```
-Block             Pattern       360           768        1280        ≥1920
-Text + image      split         stack, img↓   stack      2 cols      design
-Feature cards ×4  card-grid     1 col         2 cols     4 cols      design
+Block              Pattern        360           412           768        1280        ≥1920
+Text + image       split          stack, img↓   stack, img↓   stack      2 cols      design
+Feature cards ×4   card-grid      1 col         1 col         2 cols     4 cols      design
+Category tiles ×4  tiles (19)     2 cols        2 cols        4 cols     4 cols      design
 ```
 Add one line for the spacing above the section (`mt-section-lg` = 80 px from `page.json`). Wait for the user's OK or corrections before writing code.
 
