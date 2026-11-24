@@ -49,6 +49,7 @@ express delivery, plugin installation. Rankings in Google are never guaranteed.
   consent banner; Umami doesn't).
 - `Animations: rich` is never a package default — only on request in a `custom` deal.
 - Hosting is always Cloudflare (the client's own free account, the developer is invited as a member).
+- Premium includes one extra page of the client's choice → one entry in `Pages:` (the same as one "Additional page" extra). Privacy / 404 / thank-you are starter pages and never count as extra pages.
 
 ## Extras → switches
 
@@ -58,11 +59,11 @@ express delivery, plugin installation. Rankings in Google are never guaranteed.
 | Additional section | $15, +1 day | information only — section count is not checked by the kit |
 | Opt-in form | $15, +1 day | `Newsletter: brevo` |
 | Autoresponder integration | $15, 0 days | welcome email configured in the Brevo dashboard (no code) — checked in done |
-| Additional page | $45, +2 days | one more page — multi-page support is a separate kit card (not built yet) |
+| Additional page | $45, +2 days | one more page in `Pages:` (` · /<slug> — <name>`), built from its own design like the home page |
 | Additional revision | $15, +1 day | not a kit concern |
 
 A package with any extra is still recorded under its own name (`Package: Basic`); only the affected switches
 change.
 
 ## Fiverr Requirements questions
-<!-- TODO: to be written later, together with the Fiverr order flow. -->
+<!-- TODO: to be written later, together with the Fiverr order flow. Include for Premium / "Additional page": which page, what is on it, its URL name; line A — is its design in the same Figma file. -->
