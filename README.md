@@ -132,5 +132,47 @@ Rules:
 - Done with Figma in a project: `Rename-Item .mcp.json .mcp.json.off` — the server no longer starts there.
   Need it again: `Rename-Item .mcp.json.off .mcp.json` and restart Claude Code.
 
+## A new order, start to finish
+
+### Before Claude
+
+1. **Design.** The client has a Figma file → line A: duplicate it into your drafts. No design → line B: get 2–3
+   sites the client likes, design the page in Claude Design, show it on a live preview (2 rounds of changes),
+   and only after the client approves it export the page as HTML. No code before the design is approved.
+2. **Repo.** Create a free GitHub organization for the client, then in
+   [landing-starter](https://github.com/alexanderMartian/landing-starter) press **Use this template** →
+   Owner = that organization (never your own account — `/deploy` checks it) → name it after the client.
+3. **Your computer:**
+   ```powershell
+   cd D:\Projects
+   git clone https://github.com/<client-org>/<project>
+   cd <project>
+   pnpm install
+   ```
+4. **The design into the project.** Line A: copy the kit's `figma/mcp.json` into the project root as `.mcp.json`.
+   Line B: save the HTML as `design/reference.html`.
+5. Start `pnpm dev` in one Warp tab, Claude Code in another, and type `/landing`.
+
+### The five phases
+
+`/landing` does one step per run, reports in 2–3 lines and ends with `Next: <command>`. Run it again whenever you
+don't know what comes next.
+
+| Phase | What Claude does | What you do | Moves on when |
+|---|---|---|---|
+| intake | asks all order questions in one message (package, design source, language, form, messenger, main CTA, repo, extras, analytics, extra pages) and fills the `Project status` header | answer from the client's order | the header is filled |
+| scaffold | checks the starter, fills `content/site.ts`, deletes what the package doesn't include (thank-you page on Basic, newsletter when `Newsletter: no`), checks the design source | OK the file list; line A — Figma Desktop open with the plugin running | lint + typecheck pass, the design is reachable |
+| build | builds one section per run with `/figma-import` or `/html-import`, page by page ([Building sections](#building-sections)) | approve each responsive plan; `/clear` between sections | every section ✅ and the page check is OK |
+| qa | names the checks in order: `visual-qa` → `/seo-setup` → `/analytics` → `/animate` → `landing-auditor` → `code-reviewer` | ask for each one; run `pnpm prod` before `landing-auditor` | no Critical issues |
+| done | `/deploy` steps 7–9 (launch, live checks, handover) and the handover checklist | the client-side clicks in Cloudflare | `Deploy: handed over` |
+
+**Deploy runs in parallel.** Right after scaffold, `/deploy` steps 0–6 can put the site on a preview link
+(`*.workers.dev`, test mode: not indexed, leads marked `[PREVIEW]`), so the client watches the sections appear.
+Only the launch waits for `Phase: done`. The `Deploy:` line in the header shows where it stopped:
+`not started → named → invited → connected → preview → live → handed over`.
+
+**Where the state lives.** Only in the project's `CLAUDE.md`: the `Project status` header (switches, phase,
+section table, `Deploy:`) and `## Decisions`. A new session in an order needs no start message — just `/landing`.
+
 Repos: [landing-claude-kit](https://github.com/alexanderMartian/landing-claude-kit) ·
 [landing-starter](https://github.com/alexanderMartian/landing-starter)
