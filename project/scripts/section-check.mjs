@@ -3,8 +3,14 @@
 // or, with --page, the position of every section on the page.
 //
 // Usage:
-//   node scripts/section-check.mjs <section-id> [--widths 360,768,1920] [--base http://localhost:3000] [--path /]
-//   node scripts/section-check.mjs --page [--widths 360,1920] [--base …] [--path /]
+//   node scripts/section-check.mjs <section-id> [--route <slug>] [--widths 360,768,1920] [--base http://localhost:3000] [--path /]
+//   node scripts/section-check.mjs --page [--route <slug>] [--widths 360,1920] [--base …] [--path /]
+//
+// Pages: without --route the home page (/) is checked against design/. --route <slug> checks an extra page of the
+// site: it opens /<slug> and reads everything below from design/<slug>/ instead of design/ (its artboards in
+// design/<slug>/<W>/). A slug is lowercase Latin kebab-case, never only digits (digit folders are artboard widths);
+// privacy, thank-you and api are starter pages, not design pages. --path only overrides the URL path.
+// Section ids are unique across the whole site; shared sections (header, footer) have their spec on the home page.
 //
 // Inputs (optional, created by the figma-import skill or scripts/spec-from-html.mjs):
 //   design/<section-id>.png        reference image of the section frame (scale 1)
@@ -43,16 +49,35 @@ const flag = (name) => {
   const i = argv.indexOf(`--${name}`);
   return i === -1 ? undefined : argv[i + 1];
 };
-const VALUE_FLAGS = ["widths", "base", "path"];
+const VALUE_FLAGS = ["widths", "base", "path", "route"];
 const pageMode = argv.includes("--page");
 const id = argv.find((a, i) => !a.startsWith("--") && !VALUE_FLAGS.includes(argv[i - 1]?.slice(2)));
 if (!id && !pageMode) {
-  console.log("Usage: node scripts/section-check.mjs <section-id> [--widths 360,1920] [--base http://localhost:3000] [--path /]");
-  console.log("       node scripts/section-check.mjs --page [--widths 360,1920]");
+  console.log("Usage: node scripts/section-check.mjs <section-id> [--route <slug>] [--widths 360,1920] [--base http://localhost:3000] [--path /]");
+  console.log("       node scripts/section-check.mjs --page [--route <slug>] [--widths 360,1920]");
+  process.exit(2);
+}
+
+// ---------- page of the site: home (design/) or an extra page (--route <slug> → design/<slug>/) ----------
+const RESERVED_SLUGS = ["privacy", "thank-you", "api"];
+const route = argv.includes("--route") ? flag("route") ?? "" : undefined;
+if (route !== undefined) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(route) || /^\d+$/.test(route)) {
+    console.log(`BAD ROUTE: "${route}" — a page slug is lowercase Latin kebab-case and never only digits (digit folders in design/ are artboard widths), e.g. --route about`);
+    process.exit(2);
+  }
+  if (RESERVED_SLUGS.includes(route)) {
+    console.log(`BAD ROUTE: "${route}" is a starter page (${RESERVED_SLUGS.join(", ")}) — it has no design to check against`);
+    process.exit(2);
+  }
+}
+const DESIGN = route ? join("design", route) : "design";
+if (route && !existsSync(DESIGN)) {
+  console.log(`NO PAGE DESIGN: ${DESIGN}/ is missing — run step 1 of figma-import / html-import for the page /${route} first`);
   process.exit(2);
 }
 const base = flag("base") ?? "http://localhost:3000";
-const url = new URL(flag("path") ?? "/", base).toString();
+const url = new URL(flag("path") ?? (route ? `/${route}` : "/"), base).toString();
 
 // ---------- design files: primary artboard in design/, extra artboards in design/<W>/ ----------
 const readJson = (path, label) => {
@@ -63,9 +88,9 @@ const readJson = (path, label) => {
     process.exit(2);
   }
 };
-// Extra artboard folders: design/<digits>/, ascending.
-const extraWidths = existsSync("design")
-  ? readdirSync("design", { withFileTypes: true })
+// Extra artboard folders: <page design folder>/<digits>/, ascending. Folders with other names are pages, not artboards.
+const extraWidths = existsSync(DESIGN)
+  ? readdirSync(DESIGN, { withFileTypes: true })
       .filter((d) => d.isDirectory() && /^\d+$/.test(d.name))
       .map((d) => Number(d.name))
       .sort((a, b) => a - b)
@@ -78,7 +103,7 @@ const widthList = (artboardWidths) =>
 // Page mode: one map per artboard.
 const pageMaps = [];
 if (pageMode) {
-  const pagePath = join("design", "page.json");
+  const pagePath = join(DESIGN, "page.json");
   if (!existsSync(pagePath)) {
     console.log(`NO PAGE MAP: ${pagePath} is missing — figma-import step 1 (or spec-from-html.mjs) writes it`);
     process.exit(2);
@@ -86,7 +111,7 @@ if (pageMode) {
   const primaryMap = readJson(pagePath, "PAGE MAP");
   pageMaps.push({ width: Number(primaryMap.pageWidth) || 1920, path: pagePath, map: primaryMap });
   for (const w of extraWidths) {
-    const p = join("design", String(w), "page.json");
+    const p = join(DESIGN, String(w), "page.json");
     if (existsSync(p) && w !== pageMaps[0].width) pageMaps.push({ width: w, path: p, map: readJson(p, "PAGE MAP") });
   }
 }
@@ -106,16 +131,35 @@ function artboardOf(dir, folderWidth) {
   return { dir, spec, png, viewport, designWidth, frameX, frameY, primary: !folderWidth };
 }
 const artboards = [];
+const notes = []; // printed under the SECTION line
 if (!pageMode) {
-  artboards.push(artboardOf("design"));
+  artboards.push(artboardOf(DESIGN));
   for (const w of extraWidths) {
-    const a = artboardOf(join("design", String(w)), w);
+    const a = artboardOf(join(DESIGN, String(w)), w);
     if (!a) continue;
     if (a.viewport === artboards[0].viewport) {
-      console.log(`  ! design/${w}/ has the same width as the primary artboard in design/ — ignored`);
+      console.log(`  ! ${DESIGN}/${w}/ has the same width as the primary artboard in ${DESIGN}/ — ignored`);
       continue;
     }
     artboards.push(a);
+  }
+  // Which pages have a spec / reference image for this id: design/ (home) and every design/<slug>/.
+  const pageDirs = [
+    "design",
+    ...(existsSync("design")
+      ? readdirSync("design", { withFileTypes: true })
+          .filter((d) => d.isDirectory() && !/^\d+$/.test(d.name))
+          .map((d) => join("design", d.name))
+      : []),
+  ];
+  const holders = pageDirs.filter((d) => existsSync(join(d, `${id}.spec.json`)) || existsSync(join(d, `${id}.png`)));
+  const routeOf = (d) => (d === "design" ? "without --route (home page)" : `--route ${d.slice("design".length + 1)}`);
+  if (holders.length > 1)
+    notes.push(`! "${id}" has design files on several pages (${holders.map((d) => `${d}/`).join(", ")}) — section ids must be unique across the site`);
+  if (!holders.includes(DESIGN) && holders.length) {
+    if (route && holders.includes("design"))
+      notes.push(`shared section: its design is on the home page (design/) — numbers, texts and pixel diff are checked without --route; here only layout rules run`);
+    else notes.push(`! no design files for "${id}" in ${DESIGN}/ — found in ${holders.map((d) => `${d}/`).join(", ")}: run it ${holders.map(routeOf).join(" or ")}`);
   }
 }
 const primary = artboards[0];
@@ -757,6 +801,11 @@ const ruleHits = {}; // rule issue text -> widths where it occurred
 const abLabel = (a) =>
   `${a.viewport} (${a.dir}/${a.frameX || a.frameY || a.designWidth !== a.viewport ? `, frame ${a.designWidth}px at x${a.frameX} y${a.frameY}` : ""}${a.spec ? "" : ", no spec"})`;
 console.log(`SECTION ${id} — ${url} — artboards: ${artboards.map(abLabel).join(", ")}${copyUpdated ? " — copy updated" : ""}`);
+// Notes starting with "!" (wrong page, duplicate id) count as issues: the run would otherwise look clean.
+for (const n of notes) {
+  console.log(`   ${n.startsWith("!") ? "- " + n.slice(2) : n}`);
+  if (n.startsWith("!")) total++;
+}
 
 for (const width of widths) {
   const ab = byWidth.get(width); // the artboard checked at this width, if any
