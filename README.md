@@ -320,5 +320,20 @@ The skills and agents run these themselves; you rarely need to. Exact flags: `##
 | `scripts/lighthouse-summary.mjs` | Lighthouse with a short report (`pnpm qa:lh`) | `landing-auditor` | production server |
 | `.claude/skills/redesign/scripts/design-diff.mjs` | line A: which sections changed in Figma since they were built | `/redesign` | nothing |
 
+## When the client changes the design
+
+Any phase, even after handover → `/redesign`. Never re-pull sections by hand.
+
+1. **What changed.** Your list, plus: line A — the page map and `design-diff.mjs` screenshots; line B — a diff of the
+   new reference against `reference.orig.html`. Claude shows the list and **stops** until you confirm it.
+2. **Only the confirmed sections** are re-pulled, one per session, through the "Re-pull" of `/figma-import` or
+   `/html-import`: the same `data-spec` keys, the component is edited (not rewritten), animations stay.
+3. **Copy** written by `/client-copy` stays. Claude asks only when the client changed the words in the design.
+4. Tokens are updated first; new, removed and reordered sections and new artboards are handled too.
+5. The phase goes back to build; after it, qa repeats only what the change touched.
+6. **Live site** → the work goes on a branch `redesign-N`; the client checks it on a Version URL before the merge.
+7. `## Decisions` gets `design change N (revisions: N of M)`. More changes than the package allows → Claude warns
+   you; whether to charge for it is your call.
+
 Repos: [landing-claude-kit](https://github.com/alexanderMartian/landing-claude-kit) ·
 [landing-starter](https://github.com/alexanderMartian/landing-starter)
