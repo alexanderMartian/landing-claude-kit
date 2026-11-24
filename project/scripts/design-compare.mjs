@@ -7,7 +7,13 @@
 //   node scripts/design-compare.mjs --offsets                    vertical map: every spec text y — spec vs live, with Δ
 //   node scripts/design-compare.mjs --measure "Join the waitlist"  one element by its text: box/padding/font, ref vs live
 //   node scripts/design-compare.mjs --shots [--section hero]     paired screenshots → .qa/compare/
-//   common flags: [--ref design/reference.html] [--live http://localhost:3000] [--path /] [--width <n>]
+//   common flags: [--route <slug>] [--ref design/reference.html] [--live http://localhost:3000] [--path /] [--width <n>]
+//
+// Pages: without --route the home page (/) is compared with design/. --route <slug> takes an extra page: marks from
+// design/<slug>/ (its artboards in design/<slug>/<W>/), the reference design/<slug>/reference.html and the live page
+// /<slug>. A slug is lowercase Latin kebab-case, never only digits; privacy, thank-you and api are starter pages.
+// --ref / --path still override the reference file / the live path. Whole-page shots of an extra page are named
+// <slug>-page-<side>-<W>.png so they don't overwrite the home page's.
 //
 // Marks for --offsets come from design/page.json + design/*.spec.json (written by figma-import or
 // spec-from-html) — nothing is hard-coded per project. Default width = page.json pageWidth.
@@ -32,38 +38,57 @@ const measures = argv.flatMap((a, i) => (a === "--measure" && argv[i + 1] ? [arg
 const doShots = has("shots");
 const doOffsets = has("offsets") || (!doShots && !measures.length);
 const onlySection = flag("section");
-const refPath = resolve(flag("ref") ?? join("design", "reference.html"));
+
+// ---------- page of the site: home (design/) or an extra page (--route <slug> → design/<slug>/) ----------
+const RESERVED_SLUGS = ["privacy", "thank-you", "api"];
+const route = has("route") ? flag("route") ?? "" : undefined;
+if (route !== undefined) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(route) || /^\d+$/.test(route)) {
+    console.log(`BAD ROUTE: "${route}" — a page slug is lowercase Latin kebab-case and never only digits (digit folders in design/ are artboard widths), e.g. --route about`);
+    process.exit(2);
+  }
+  if (RESERVED_SLUGS.includes(route)) {
+    console.log(`BAD ROUTE: "${route}" is a starter page (${RESERVED_SLUGS.join(", ")}) — it has no design to compare with`);
+    process.exit(2);
+  }
+}
+const DESIGN = route ? join("design", route) : "design";
+if (route && !existsSync(DESIGN)) {
+  console.log(`NO PAGE DESIGN: ${DESIGN}/ is missing — run step 1 of figma-import / html-import for the page /${route} first`);
+  process.exit(2);
+}
+const refPath = resolve(flag("ref") ?? join(DESIGN, "reference.html"));
 const liveBase = flag("live") ?? "http://localhost:3000";
-const liveUrl = new URL(flag("path") ?? "/", liveBase).toString();
+const liveUrl = new URL(flag("path") ?? (route ? `/${route}` : "/"), liveBase).toString();
 const hasRef = existsSync(refPath);
 
 // ---------- spec files (primary artboard in design/, extra artboards in design/<W>/) ----------
 const readMap = (dir) => {
   try { return JSON.parse(readFileSync(join(dir, "page.json"), "utf8")); } catch { return null; }
 };
-const primaryMap = existsSync(join("design", "page.json")) ? readMap("design") : null;
+const primaryMap = existsSync(join(DESIGN, "page.json")) ? readMap(DESIGN) : null;
 const primaryWidth = Number(primaryMap?.pageWidth) || 1920;
 const width = Number(flag("width")) || primaryWidth;
-const extraWidths = existsSync("design")
-  ? readdirSync("design", { withFileTypes: true })
-      .filter((d) => d.isDirectory() && /^\d+$/.test(d.name) && existsSync(join("design", d.name, "page.json")))
+const extraWidths = existsSync(DESIGN)
+  ? readdirSync(DESIGN, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && /^\d+$/.test(d.name) && existsSync(join(DESIGN, d.name, "page.json")))
       .map((d) => Number(d.name))
       .sort((a, b) => b - a)
   : [];
-const specDir = width === primaryWidth ? "design" : extraWidths.includes(width) ? join("design", String(width)) : null;
-const pageMap = specDir === "design" ? primaryMap : specDir ? readMap(specDir) : null;
+const specDir = width === primaryWidth ? DESIGN : extraWidths.includes(width) ? join(DESIGN, String(width)) : null;
+const pageMap = specDir === DESIGN ? primaryMap : specDir ? readMap(specDir) : null;
 const specs = {};
 if (specDir)
   for (const f of readdirSync(specDir).filter((f) => f.endsWith(".spec.json"))) {
     try { specs[basename(f, ".spec.json")] = JSON.parse(readFileSync(join(specDir, f), "utf8")); } catch { /* skip broken */ }
   }
 if (doOffsets && primaryMap && !specDir) {
-  const list = [`${primaryWidth} (design/)`, ...extraWidths.filter((w) => w !== primaryWidth).map((w) => `${w} (design/${w}/)`)];
+  const list = [`${primaryWidth} (${DESIGN}/)`, ...extraWidths.filter((w) => w !== primaryWidth).map((w) => `${w} (${DESIGN}/${w}/)`)];
   console.log(`NO SPEC AT ${width}px: --offsets needs an artboard width — artboards are ${list.join(", ")}`);
   process.exit(2);
 }
 if (doOffsets && (!pageMap || !Object.keys(specs).length)) {
-  console.log(`NO SPEC DATA: --offsets needs ${specDir ?? "design"}/page.json and ${specDir ?? "design"}/*.spec.json (figma-import or spec-from-html writes them)`);
+  console.log(`NO SPEC DATA: --offsets needs ${specDir ?? DESIGN}/page.json and ${specDir ?? DESIGN}/*.spec.json (figma-import or spec-from-html writes them)`);
   process.exit(2);
 }
 
@@ -247,7 +272,7 @@ if (doShots) {
       await page.locator(`[id=${JSON.stringify(onlySection)}]`).screenshot({ path });
       console.log(`SHOT ${name}: ${path}`);
     } else {
-      const path = join(".qa", "compare", `page-${name}-${width}.png`);
+      const path = join(".qa", "compare", `${route ? `${route}-` : ""}page-${name}-${width}.png`);
       await page.screenshot({ path, fullPage: true });
       const h = await page.evaluate(() => document.documentElement.scrollHeight);
       console.log(`SHOT ${name}: ${path} (height ${h})`);
