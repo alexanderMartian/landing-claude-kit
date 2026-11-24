@@ -6,6 +6,13 @@
 //
 //   node .claude/skills/redesign/scripts/design-diff.mjs                  every section in .qa/redesign/
 //   node .claude/skills/redesign/scripts/design-diff.mjs --section hero   one section, every artboard
+//   node .claude/skills/redesign/scripts/design-diff.mjs --route about    an extra page of the site
+//
+// Pages: without --route the home page is compared (.qa/redesign/ ↔ design/). --route <slug> compares an extra page:
+// .qa/redesign/<slug>/ ↔ design/<slug>/ (artboards .qa/redesign/<slug>/<W>/ ↔ design/<slug>/<W>/). A slug is
+// lowercase Latin kebab-case, never only digits; privacy, thank-you and api are starter pages. Only digit folders are
+// artboards, so a home run never picks up a page folder. On an extra page a section whose design is on the home page
+// (shared header / footer: design/<id>.spec.json) is shown as "shared (home)" and not compared — run it without --route.
 //
 // A pixel is different when any channel (R, G, B, alpha) differs by more than 16 of 255. A section is CHANGED at
 // ≥ 0.1% different pixels (a re-export of an untouched Figma frame gives 0%), or when one 40 px strip has ≥ 0.5%
@@ -19,8 +26,6 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
 import { join, basename } from "node:path";
 
-const NEW = ".qa/redesign";
-const OLD = "design";
 const CHANNEL = 16; // of 255 — above it a pixel counts as different
 const LIMIT = 0.1; // % of different pixels from which a section is CHANGED
 const BAND = 40; // px — height of the strips used to say where the changes are
@@ -33,10 +38,33 @@ if (si >= 0 && (!only || only.startsWith("--"))) {
   console.log("Usage: --section takes a section id, e.g. --section hero");
   process.exit(2);
 }
+
+// ---------- page of the site: home or an extra page (--route <slug>) ----------
+const RESERVED_SLUGS = ["privacy", "thank-you", "api"];
+const ri = args.indexOf("--route");
+const route = ri >= 0 ? args[ri + 1] ?? "" : null;
+if (route !== null) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(route) || /^\d+$/.test(route)) {
+    console.log(`BAD ROUTE: "${route}" — a page slug is lowercase Latin kebab-case and never only digits (digit folders are artboard widths), e.g. --route about`);
+    process.exit(2);
+  }
+  if (RESERVED_SLUGS.includes(route)) {
+    console.log(`BAD ROUTE: "${route}" is a starter page (${RESERVED_SLUGS.join(", ")}) — it has no design`);
+    process.exit(2);
+  }
+}
+const NEW = route ? `.qa/redesign/${route}` : ".qa/redesign";
+const OLD = route ? `design/${route}` : "design";
+if (route && !existsSync(OLD)) {
+  console.log(`No ${OLD}/ — the page /${route} has no design yet (figma-import step 1 maps it)`);
+  process.exit(2);
+}
 if (!existsSync(NEW)) {
   console.log(`No ${NEW}/ — save the new screenshots there first (same names and folders as in ${OLD}/)`);
   process.exit(2);
 }
+// Shared sections of an extra page: their design lives on the home page.
+const isShared = (id) => route !== null && existsSync(join("design", `${id}.spec.json`));
 
 // ---------- artboards and sections ----------
 const isDir = (p) => existsSync(p) && statSync(p).isDirectory();
@@ -132,9 +160,14 @@ function where(bands, height) {
 
 // ---------- run ----------
 const rows = [], diffImages = [];
-const summary = { changed: new Set(), added: new Set(), notExported: [], oldMissing: [] };
+const summary = { changed: new Set(), added: new Set(), notExported: [], oldMissing: [], shared: [] };
 for (const id of ids) {
   const cells = [];
+  if (isShared(id)) {
+    rows.push([id, ...artboards.map(() => "shared (home) — compare without --route")]);
+    summary.shared.push(id);
+    continue;
+  }
   for (const ab of artboards) {
     const oldP = join(OLD, ab.sub, `${id}.png`), newP = join(NEW, ab.sub, `${id}.png`);
     const at = ab.sub ? `${id}@${ab.label}` : id;
@@ -181,6 +214,7 @@ const parts = [
   summary.added.size && `new: ${[...summary.added].join(", ")}`,
   summary.notExported.length && `not exported (removed?): ${summary.notExported.join(", ")}`,
   summary.oldMissing.length && `old image missing: ${summary.oldMissing.join(", ")}`,
+  summary.shared.length && `shared (home, not compared here): ${summary.shared.join(", ")}`,
 ].filter(Boolean);
 console.log(parts.join(" · "));
 process.exit(0);
