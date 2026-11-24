@@ -335,5 +335,19 @@ Any phase, even after handover → `/redesign`. Never re-pull sections by hand.
 7. `## Decisions` gets `design change N (revisions: N of M)`. More changes than the package allows → Claude warns
    you; whether to charge for it is your call.
 
+## Working with Claude in a project
+
+- **Servers are yours.** Claude never starts or stops `pnpm dev` / `pnpm prod` — it asks you. Keep `pnpm dev`
+  running in a Warp tab while you build.
+- **Your yes first:** for a new package, for every commit (Claude shows the file list), for every agent.
+- **One section per session.** After the commit — `/clear`. Lost the thread? `/landing`.
+- **Files change only through Edit / Write**, so you always see the diff; never through shell commands.
+- **`## Decisions`** in `CLAUDE.md` keeps deliberate choices with a date (an accepted Lighthouse score, a skipped
+  feature, rewritten copy). Agents read it and don't report those as problems.
+- **Placeholders.** Anything the client hasn't given yet is marked `// PLACEHOLDER: …` above the field in
+  `content/site.ts`; the done checklist won't pass while one is left. Testimonials, stats, logos and awards are
+  never invented.
+- **Commands.** The ones Claude gives you are PowerShell (for Warp); its own shell is Git Bash.
+
 Repos: [landing-claude-kit](https://github.com/alexanderMartian/landing-claude-kit) ·
 [landing-starter](https://github.com/alexanderMartian/landing-starter)
