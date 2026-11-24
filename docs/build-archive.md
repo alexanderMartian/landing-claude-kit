@@ -687,3 +687,18 @@ HTML-файл (Claude Design) → html-import + design-compare, не figma-impor
 
 **Знайдено по дорозі:** №38 (`tools/README.md`: оригінал kit'а — GitHub; pull kit'а перед ручною синхронізацією) —
 закрито; №39 (README starter'а застарів: `NEXT_PUBLIC_ENV` у Cloudflare, ліміт 3 MB, Owner, ручне оновлення) — у черзі.
+
+## 2026-11-24 — картка №39: README landing-starter
+
+Власний файл starter'а (kit його не синхронізує), правлено напряму: коміт starter `f7ad295` у `main`, одна картка без
+під-карток (рішення Олександра: легка задача з одним файлом). Було → стало:
+- «Use this template» без власника → Owner = безкоштовна організація клієнта, не особистий акаунт (`/deploy` крок 1);
+  `git clone …/<you>/…` → `<client-org>`; + речення про лінію B (`design/reference.html`).
+- «Set `NEXT_PUBLIC_ENV=production` and `NEXT_PUBLIC_SITE_URL` only on the production build trigger» (суперечило
+  рішенню «ДЕПЛОЙ») → живий лише коли Cloudflare збирає `main` і задано `PRODUCTION_URL` (день запуску, крок 7);
+  інакше тест (noindex, `[PREVIEW]`); `NEXT_PUBLIC_ENV` / `NEXT_PUBLIC_SITE_URL` у дашборд не вписувати.
+- Команди збірки `npx opennextjs-cloudflare build / deploy` (розходились зі скілом: `pnpm exec …` + команда прев'ю
+  `upload`) → прибрано, посилання на `/deploy` (правило в одному місці).
+- «free-plan limit 3 MB gzip» → 64 МіБ без стиснення на всіх планах з 04.09.2026 («Total Upload»).
+- «update this template too (rule in BUILD.md)» → файли kit'а тут не правити, їх приносить PR kit-sync (№32).
+Перевірка: Prettier 3.10.1 з конфігом starter'а (без tailwind-плагіна, він не стосується markdown) — OK.

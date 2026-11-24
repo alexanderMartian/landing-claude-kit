@@ -94,11 +94,10 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
 | 36 | Мобільний апдейт: документи (`_shared/references/`, план кроку 4) | ✅ 2026-11-23 | responsive-patterns: правила 10–12 (`grid` замість `flex-wrap`, `svh` лише як мінімум, container queries як виняток), карусель з крапками (W3C APG / NN/g), патерн 19 «плитки категорій»; breakpoints: 412 + реальні ширини телефонів, малі плитки 2 колонки, елементи внизу екрана; план кроку 4 з 412 |
 | 37 | Нові правила `scripts/section-check.mjs` | ✅ 2026-11-24 | правило 8 «uneven wrap» (3 + 1 і криві колонки однакових елементів у `flex-wrap`; `data-allow-wrap`); tap target рахує зону `::before/::after`; дрібний текст — без `aria-hidden`-макетів, `data-allow-small` для бейджів / eyebrow; `trimHint` без padding. Перевірено на тестовому сайті в браузері |
 | 38 | `tools/README.md`: kit на GitHub | ✅ 2026-11-24 | схема «три місця» (оригінал — GitHub, копія на диску, копія в starter'і) замість «оригінал на диску»; ручна синхронізація починається з `git pull` kit'а (знайдено під час №24) |
-| 39 | `landing-starter/README.md` (власний файл starter'а, не синхронізується) | ⬜ | після №24; знайдено під час №24: порада вписати `NEXT_PUBLIC_ENV` / `NEXT_PUBLIC_SITE_URL` у Cloudflare суперечить рішенню «ДЕПЛОЙ» (лише `PRODUCTION_URL`); «free-plan limit 3 MB gzip» → 64 МіБ без стиснення; «Use this template» без Owner = організація клієнта; «update this template too» → тепер PR kit-sync (№32). Правиться напряму в landing-starter |
+| 39 | `landing-starter/README.md` (власний файл starter'а, не синхронізується) | ✅ 2026-11-24 | starter `f7ad295`: Owner = організація клієнта; живий / тестовий — лише `PRODUCTION_URL` (без `NEXT_PUBLIC_ENV` у дашборді); 64 МіБ; команди збірки — лише в `/deploy`; файли kit'а оновлює PR kit-sync |
 
 ### Рекомендований порядок (2026-11-24)
-1. **№39** README starter'а — наступна.
-2. **№29** планове оновлення starter'а — не раніше ~середини січня 2027 (starter перевірено 16.11) або перед
+1. **№29** планове оновлення starter'а — не раніше ~середини січня 2027 (starter перевірено 16.11) або перед
    замовленням, якщо давно не оновлювали.
 
 ## Відкладене — коли проєкт попросить
