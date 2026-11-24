@@ -193,5 +193,26 @@ agents never read it — they read six **feature switches**, which intake fills 
 - What each package includes, prices, delivery times, default switches and extras live **only** in
   [`packages.md`](project/dot-claude/skills/landing/references/packages.md). The gig changed → edit that file.
 
+## Two design lines
+
+Two ways in, one core: after the spec files exist, building and checking are the same.
+
+| | Line A — `figma` | Line B — `claude-design` |
+|---|---|---|
+| When | the client brought a Figma file | no design: you make it in Claude Design, the client approves it |
+| In the project | `.mcp.json`; the file open in Figma Desktop with the plugin running | `design/reference.html` (an extra page: `design/<slug>/reference.html`) |
+| Build skill | `/figma-import` | `/html-import` |
+| Spec numbers come from | Figma nodes, read through the bridge | the HTML, measured by `spec-from-html.mjs` — never edited by hand |
+| Mobile / tablet designs | extra frames in the Figma file | the same HTML measured at more widths, if it is adaptive (`--probe` → `--widths`) |
+| Checks | `section-check.mjs`, `visual-check.mjs` — the same on both lines | same |
+| Side-by-side compare | `design-compare.mjs` without a reference: numbers from the spec only | `design-compare.mjs` with the reference: live page vs HTML |
+
+**The design came as an HTML file** (a Claude Design export or any other HTML) → it is line B: `/html-import`, and
+`design-compare.mjs` to compare. Never take it through `figma-import` (no importing the HTML into Figma first).
+
+Line B rules worth knowing: the reference is changed **only** by adding `id` / `data-spec` attributes (the
+untouched copy stays in `design/reference.orig.html`); images it loads from the web go to
+`public/images/<section-id>/` and their licence is noted in the report.
+
 Repos: [landing-claude-kit](https://github.com/alexanderMartian/landing-claude-kit) ·
 [landing-starter](https://github.com/alexanderMartian/landing-starter)
