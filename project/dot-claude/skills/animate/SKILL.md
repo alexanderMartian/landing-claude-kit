@@ -37,14 +37,17 @@ Code patterns live in `references/recipes.md` — read it first and copy from it
 - Ask the user for the current Lighthouse numbers (CLAUDE.md status line) — they are the "before".
 
 ## Step 1 — inventory
-Sections in page order (`app/page.tsx`, `design/page.json`). For each one decide:
-- **First screen?** Header + Hero at least; use `design/page.json` heights — anything starting above ~800 px on
+Sections in page order (`app/page.tsx`, `design/page.json`) — several pages (`Pages:` in `CLAUDE.md`): every page in
+turn, home first (`app/<slug>/page.tsx`, `design/<slug>/page.json`). `RevealObserver` already re-scans after a
+client-side navigation (recipes section 1), so pages need no extra code. For each section decide:
+- **First screen?** Header + Hero at least — on every page (a visitor may land on `/about` straight from Google);
+  use that page's `page.json` heights — anything starting above ~800 px on
   mobile or ~900 px on desktop is first screen → no reveal.
 - **What's in it:** heading block, card list/grid (how many), carousel row, image, form, testimonials.
 - **Interactive elements:** buttons, links, cards that are links, images inside cards.
 
 ## Step 2 — propose the package and wait for "ok"
-One table, then stop and wait:
+One table (several pages: grouped by page, home first), then stop and wait:
 
 | Section | Element | Effect | Implementation |
 |---|---|---|---|
@@ -101,8 +104,10 @@ From `references/recipes.md`:
 2. Dev server running (the user starts it — never start servers yourself):
    - `node scripts/visual-check.mjs` → the animation lines must be OK: nothing on the first screen fades in or moves
      on load, no layout properties animated, nothing stuck invisible after scrolling, reduced-motion run clean.
-     `transition-all` / infinite animations are reported as info — fix or justify.
-   - `node scripts/section-check.mjs --page` → same result as before (it uses reduced motion = final state).
+     `transition-all` / infinite animations are reported as info — fix or justify. Several pages: pass every page
+     (`node scripts/visual-check.mjs http://localhost:3000 / /about`).
+   - `node scripts/section-check.mjs --page` → same result as before (it uses reduced motion = final state); every
+     extra page too (`--page --route <slug>`).
 3. Production: ask the user to restart `pnpm prod` (port 3001), then
    `node scripts/lighthouse-summary.mjs --runs 3`. Compare with "before": CLS must stay ≤ 0.01, Performance within
    the noise (−2 points at most), LCP not later. If it looks worse, don't guess — A/B on the same machine: `git stash -u`
