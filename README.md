@@ -81,5 +81,56 @@ Inside `project/` (in a client project these files sit in the repo root, and `do
 | `scripts/` | check scripts used by several skills and agents ([Scripts](#scripts)) |
 | `.gitattributes` | line endings: LF in every text file, on every OS |
 
+## One-time setup on your computer
+
+Windows 11 + Warp (PowerShell). You need:
+
+| Tool | Why | Check |
+|---|---|---|
+| Node.js — the current LTS (24: Cloudflare builds with the version in the starter's `.node-version`) | runs Next.js and the check scripts; the starter needs ≥ 22.19 | `node -v` |
+| pnpm | the package manager of every project | `pnpm -v` |
+| Git for Windows | git itself, plus Git Bash — the shell Claude Code uses on Windows | `git --version` |
+| Claude Code | — | `claude --version` |
+| Figma Desktop + the Figma MCP Bridge plugin | only for Figma designs (line A) — [below](#figma-mcp-bridge-line-a-only) | — |
+
+**Playwright's browser.** The check scripts open the site in Chromium. Download it once, inside any project:
+
+```powershell
+pnpm exec playwright install chromium
+```
+
+If a script later says the browser is missing (a project with a newer Playwright), run it again.
+
+**Your global rules.** `global/CLAUDE.md` holds the rules Claude Code follows in every folder (reply in Ukrainian,
+explain commands, no new packages without asking…). Claude Code reads them from your user folder:
+
+```powershell
+Copy-Item D:\ClaudeSettings\landing-claude-kit-2\global\CLAUDE.md $HOME\.claude\CLAUDE.md
+```
+
+It does not update by itself: after a `git pull` that changed `global/CLAUDE.md`, copy it again.
+
+**Node on Windows — two of them.** Claude Code's own shell is Git Bash with its own PATH, so it may run a different
+Node than PowerShell (for example one from nvm inside Git Bash). After you update Node, check both: `node -v` in
+Warp, and ask Claude to run `node -v` too. Different versions → Lighthouse prints `NODE TOO OLD` or a script fails.
+
+### Figma MCP Bridge (line A only)
+
+Claude reads a Figma file through two halves that talk to each other on your computer (`ws://localhost:1994`):
+
+- **The server** — nothing to install. Claude Code starts it through `npx` in a project that has `.mcp.json`
+  (a copy of the kit's `figma/mcp.json`, which pins the version: `@gethopp/figma-mcp-bridge@0.0.25`).
+- **The plugin** in Figma Desktop — `D:\ClaudeSettings\figma-mcp-bridge\plugin` (a GitHub release of
+  gethopp/figma-mcp-bridge), imported once: **Plugins → Development → Import plugin from manifest** → `manifest.json`.
+  Don't move or delete the folder: Figma loads the plugin from that path.
+
+Rules:
+- The versions must match. New version in `figma/mcp.json` → the plugin from the same release, imported again.
+- Figma Desktop only (not the browser). Work on a copy of the client's file in your drafts (free plan).
+- The kit only reads the design: every Figma tool that changes the file is forbidden in `.claude/settings.json`.
+- Every Figma session: open the file in Figma Desktop → run the plugin → then start Claude Code.
+- Done with Figma in a project: `Rename-Item .mcp.json .mcp.json.off` — the server no longer starts there.
+  Need it again: `Rename-Item .mcp.json.off .mcp.json` and restart Claude Code.
+
 Repos: [landing-claude-kit](https://github.com/alexanderMartian/landing-claude-kit) ·
 [landing-starter](https://github.com/alexanderMartian/landing-starter)
