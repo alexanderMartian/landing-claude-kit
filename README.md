@@ -306,5 +306,19 @@ A local Lighthouse run is a test build: analytics and the cookie banner never lo
 them come from PageSpeed Insights on the live site. Done needs no Critical items from `code-reviewer` and
 Lighthouse ≥ 90 on mobile.
 
+## Scripts
+
+The skills and agents run these themselves; you rarely need to. Exact flags: `## Commands` in
+[`project/CLAUDE.md`](project/CLAUDE.md). Everything they write goes to `.qa/` (gitignored).
+
+| Script | What it does | Run by | Needs |
+|---|---|---|---|
+| `scripts/section-check.mjs` | one section against its spec and image at every artboard width + layout rules at 360–2560; `--page` — every section's position on the page | `/figma-import`, `/html-import`, `/redesign` | dev server |
+| `scripts/spec-from-html.mjs` | line B: measures the annotated reference → `page.json`, `*.spec.json`, `*.png`; `--probe` — is it adaptive, which widths to measure | `/html-import`, `/redesign` | nothing |
+| `scripts/design-compare.mjs` | the magnifier when section-check says *where* it differs: spec vs live positions (`--offsets`), one element (`--measure`), side-by-side shots (`--shots`) | the import skills, or you | dev server |
+| `scripts/visual-check.mjs` | whole-page QA in a real browser (`pnpm qa:visual`) | `visual-qa` | dev server |
+| `scripts/lighthouse-summary.mjs` | Lighthouse with a short report (`pnpm qa:lh`) | `landing-auditor` | production server |
+| `.claude/skills/redesign/scripts/design-diff.mjs` | line A: which sections changed in Figma since they were built | `/redesign` | nothing |
+
 Repos: [landing-claude-kit](https://github.com/alexanderMartian/landing-claude-kit) ·
 [landing-starter](https://github.com/alexanderMartian/landing-starter)
