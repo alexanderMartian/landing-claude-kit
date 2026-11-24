@@ -39,7 +39,7 @@ Code patterns live in `references/recipes.md` — read it first and copy from it
 ## Step 1 — inventory
 Sections in page order (`app/page.tsx`, `design/page.json`) — several pages (`Pages:` in `CLAUDE.md`): every page in
 turn, home first (`app/<slug>/page.tsx`, `design/<slug>/page.json`). `RevealObserver` already re-scans after a
-client-side navigation (recipes section 1), so pages need no extra code. For each section decide:
+client-side navigation (recipes section 2), so pages need no extra code. For each section decide:
 - **First screen?** Header + Hero at least — on every page (a visitor may land on `/about` straight from Google);
   use that page's `page.json` heights — anything starting above ~800 px on
   mobile or ~900 px on desktop is first screen → no reveal.
