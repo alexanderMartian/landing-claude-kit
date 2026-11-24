@@ -2,20 +2,26 @@
 
 ## The idea in one picture
 
-The kit lives in **two places**:
+The kit lives in **three places**:
 
 ```
-1. ORIGINAL — on your disk
-   D:\ClaudeSettings\landing-claude-kit-2\project\
-   This is where we change the kit.
+1. ORIGINAL — on GitHub
+   https://github.com/alexanderMartian/landing-claude-kit
+   This is where the kit changes: chat sessions push here, and so do you.
 
-2. COPY — inside landing-starter on GitHub
+2. YOUR COPY — on your disk
+   D:\ClaudeSettings\landing-claude-kit-2
+   It does not update by itself: `git pull` before you work with it,
+   `git push` after you change something in it.
+
+3. STARTER COPY — inside landing-starter on GitHub
    https://github.com/alexanderMartian/landing-starter
    Every new order gets the kit from here ("Use this template").
 ```
 
-When the original changes, the copy does **not** change by itself. `sync-starter.mjs` makes the copy the same
-as the original. Run it after a group of kit changes, or before you start a new order.
+When the original changes, the starter copy does **not** change by itself. `sync-starter.mjs` makes it the same
+as the original (only the files of `project/`). Usually GitHub runs it for you (next section); by hand — after a
+group of kit changes, or before you start a new order.
 
 ## Automatic sync (GitHub Actions)
 
@@ -74,6 +80,7 @@ pnpm install
 ## Every time you sync
 
 ```powershell
+cd D:\ClaudeSettings\landing-claude-kit-2; git pull
 cd D:\ClaudeSettings\landing-starter
 git pull
 node D:\ClaudeSettings\landing-claude-kit-2\tools\sync-starter.mjs .
@@ -83,7 +90,9 @@ git commit -m "chore(kit): sync"
 git push
 ```
 
-- `git pull` — get the latest starter from GitHub first.
+- `cd ...landing-claude-kit-2; git pull` — get the newest kit from GitHub first. The script copies from this
+  folder: an old copy here would put an old kit into the starter.
+- `git pull` (in the starter) — get the latest starter from GitHub.
 - `node ...\sync-starter.mjs .` — run the sync. The dot means "this folder" (the starter clone).
   It prints what it did:
   - `+ added` — a new kit file was copied in;

@@ -639,3 +639,12 @@ animate (`--page` з `--base 3001`), code-reviewer (`design/**/*.png`), пере
 (spec-from-html — і JSON-файли побайтово) збігся зі старою версією. Скіли й агенти — текстові правки, без прогону.
 Процесна помилка: позначку 27h у BUILD.md поставлено `sed -i` (порушення глобального правила Edit/Write) — diff
 перевірено (один рядок), далі лише Edit.
+
+## 2026-11-24 — картка №38: `tools/README.md` — kit на GitHub
+
+Знайдено під час №24 (README). Схема на початку `tools/README.md` лишалась з часів до рішення «GITHUB» (17.11):
+«ORIGINAL — on your disk… This is where we change the kit». Олександр: kit є і на диску, і на GitHub → схема тепер
+показує три місця: оригінал — GitHub `landing-claude-kit`; копія на диску `D:\ClaudeSettings\landing-claude-kit-2`
+(`git pull` перед роботою, `git push` після власних правок); копія в `landing-starter`. Блок «Every time you sync»
+починається з `git pull` у копії kit'а на диску: скрипт копіює з цієї папки, тож стара копія відкотила б starter до
+старого kit'а (раніше про це був лише абзац у розділі «In a Claude chat session»). Решта файлу без змін.

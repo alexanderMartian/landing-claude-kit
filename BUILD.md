@@ -93,6 +93,7 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
 | 35 | Нотатка Figma MCP Bridge | ✅ 2026-11-20 | «Нотатки → Figma MCP Bridge» (сервер через npx, версія у `figma/mcp.json`; плагін — `D:\ClaudeSettings\figma-mcp-bridge\plugin`, імпорт з manifest.json; версії мають збігатися) + примітка №24; коміт 7e07186 |
 | 36 | Мобільний апдейт: документи (`_shared/references/`, план кроку 4) | ✅ 2026-11-23 | responsive-patterns: правила 10–12 (`grid` замість `flex-wrap`, `svh` лише як мінімум, container queries як виняток), карусель з крапками (W3C APG / NN/g), патерн 19 «плитки категорій»; breakpoints: 412 + реальні ширини телефонів, малі плитки 2 колонки, елементи внизу екрана; план кроку 4 з 412 |
 | 37 | Нові правила `scripts/section-check.mjs` | ✅ 2026-11-24 | правило 8 «uneven wrap» (3 + 1 і криві колонки однакових елементів у `flex-wrap`; `data-allow-wrap`); tap target рахує зону `::before/::after`; дрібний текст — без `aria-hidden`-макетів, `data-allow-small` для бейджів / eyebrow; `trimHint` без padding. Перевірено на тестовому сайті в браузері |
+| 38 | `tools/README.md`: kit на GitHub | ✅ 2026-11-24 | схема «три місця» (оригінал — GitHub, копія на диску, копія в starter'і) замість «оригінал на диску»; ручна синхронізація починається з `git pull` kit'а (знайдено під час №24) |
 
 ### Рекомендований порядок (2026-11-24)
 1. **№29** планове оновлення starter'а — не раніше ~середини січня 2027 (starter перевірено 16.11) або перед
