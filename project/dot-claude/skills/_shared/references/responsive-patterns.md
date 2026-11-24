@@ -18,6 +18,7 @@ Pick one pattern per block. "Signal" = what you see in `get_node` / the referenc
 
 ## 1. Header / navigation
 Signal: logo + row of links + button at the top. → 360–1023: logo + burger (shadcn `Sheet`, links stacked, CTA inside the sheet and optionally a small CTA next to the burger) · `lg:` links in a row. Sticky only if the design implies it. Burger button ≥ 44 px, `aria-label`.
+Several pages (`Pages:` in `CLAUDE.md`): the same header on every page (`app/layout.tsx`). Page links are `next/link` (`/<slug>`), home sections are `/#<id>` (`CLAUDE.md` → Conventions → Several pages); the current page's link gets `aria-current="page"` and the design's active look (or, without one, a subtle underline / weight). The sheet closes on every link click — anchor or page link — so it is not left open on the new page.
 
 ## 2. Split hero / split block (text + media side by side)
 Signal: horizontal auto layout, 2 children ≈ equal width (or 5/7). → mobile: stack — text first, media below (media first only if the block is visual-led, e.g. product shot) · `lg:` 2 columns (`grid lg:grid-cols-2` or `lg:grid-cols-[5fr_7fr]`), `items-center` · ≥1920 design.
