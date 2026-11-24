@@ -118,7 +118,7 @@ Mobile minimums here are for a design without a mobile artboard; with one, its v
 | lead 20–24 | 18 | steps: `text-lg xl:text-xl` |
 | body 16–20 | 16 (never less) | steps: `text-base xl:text-lg` |
 | small 14 | 14 | fixed |
-| < 14 (legal, captions) | 12 | fixed + `data-allow-small` on the wrapper |
+| < 14 (legal, captions, badges, uppercase eyebrows ≤ 3 words) | 12 (badges / eyebrows: as design, ≥ 11) | fixed + `data-allow-small` on the wrapper; text inside an `aria-hidden="true"` mockup is not checked |
 Paragraph width: keep the design width as `max-w-*`, and never wider than ~70ch.
 
 ## Spacing between sections (from `design/page.json`)

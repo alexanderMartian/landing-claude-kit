@@ -531,8 +531,9 @@ async function rules(page, width) {
         return el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow === "ellipsis";
       });
       if (clipped.length) issues.push(`text cut off: ${clipped.slice(0, 3).map(window.__label).join(" | ")}`);
-      // 3. small text
-      const small = texts.filter((el) => parseFloat(getComputedStyle(el).fontSize) < 14 && !el.closest("[data-allow-small]"));
+      // 3. small text. [data-allow-small]: legal, captions, badges, short uppercase eyebrows (breakpoints.md → Type);
+      //    text inside an aria-hidden="true" mockup (a drawn phone / dashboard UI) is decoration, not text to read.
+      const small = texts.filter((el) => parseFloat(getComputedStyle(el).fontSize) < 14 && !el.closest("[data-allow-small], [aria-hidden=true]"));
       if (small.length) issues.push(`text < 14px: ${small.slice(0, 3).map((el) => `${window.__label(el)} ${getComputedStyle(el).fontSize}`).join(" | ")}`);
       // 4. tap targets (touch widths only; inline links inside text are exempt). The hit area = the element box plus
       //    its absolutely positioned ::before / ::after when the element itself is positioned — the usual way to
