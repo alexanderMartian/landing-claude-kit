@@ -1,6 +1,6 @@
 ---
 name: html-import
-description: Builds one landing section at a time from an HTML reference page (design/reference.html, exported from Claude Design) — line B of the kit. Annotates the reference with section ids and data-spec marks, probes whether it is adaptive, generates the page map and per-section specs with scripts/spec-from-html.mjs at the design width and every confirmed extra width, plans responsive behaviour from the measured widths and patterns, codes the section mobile-first for 360–2560 px, verifies every measured width by numbers and pixel diff, other widths by layout rules and the whole page by section positions, then commits; also re-pulls a changed section for /redesign. Use when the user runs /html-import, asks to build a section from an HTML reference, or /landing routes to the build phase on the claude-design line.
+description: Builds one landing section at a time from an HTML reference page (design/reference.html, exported from Claude Design) — line B of the kit. Annotates the reference with section ids and data-spec marks, probes whether it is adaptive, generates the page map and per-section specs with scripts/spec-from-html.mjs at the design width and every confirmed extra width, plans responsive behaviour from the measured widths and patterns, codes the section mobile-first for 360–2560 px, verifies every measured width by numbers and pixel diff, other widths by layout rules and the whole page by section positions, then commits; also re-pulls a changed section for /redesign. Works page by page on a multi-page site (each extra page of `Pages:` has its own reference in design/<slug>/; shared header and footer from the home page). Use when the user runs /html-import, asks to build a section from an HTML reference, or /landing routes to the build phase on the claude-design line.
 ---
 
 # HTML import — one section per run
@@ -34,9 +34,19 @@ rules, verification discipline).
 7. **Height comes from content.** No fixed heights on text, cards or sections. A height mismatch
    means typography or spacing is off — find which.
 
+## Pages (`Pages:` in `CLAUDE.md`)
+The section being built belongs to one page — the table it is in: the home table or a `### Page /<slug>` table.
+Every page has its own export. Everywhere below, `design/` means **that page's design folder**: `design/` for the
+home page, `design/<slug>/` for an extra page — its reference `design/<slug>/reference.html`, its backup
+`design/<slug>/reference.orig.html`, its widths `design/<slug>/<W>/`, its map `design/<slug>/page.json`
+(`spec-from-html.mjs` writes next to the reference it measures). Every `scripts/section-check.mjs` /
+`design-compare.mjs` call for an extra page gets `--route <slug>`; its sections are rendered in
+`app/<slug>/page.tsx`. The home page is measured first — then `spec-from-html.mjs` recognises the shared header and
+footer on an extra page (same ids, no spec there). Section ids are unique across the whole site.
+
 ## 0. Preconditions — check, stop with a short Ukrainian message if any fails
-- `design/reference.html` exists. If not: the user exports the approved Claude Design page as HTML
-  to that path — never design or invent it yourself.
+- `design/reference.html` exists (an extra page: `design/<slug>/reference.html`). If not: the user exports the
+  approved Claude Design page as HTML to that path — never design or invent it yourself.
 - Playwright is installed (`pnpm exec playwright --version`); if not, ask before installing
   (`pnpm add -D playwright` + `pnpm exec playwright install chromium`) — never add dependencies
   without the user's OK.
@@ -44,7 +54,7 @@ rules, verification discipline).
   Never start servers yourself.
 - `CLAUDE.md` has `## Project status`.
 
-## 1. Map and annotate the page (only when the status table is empty or `design/page.json` is missing)
+## 1. Map and annotate the page (only when this page's table is empty or its `design/page.json` is missing)
 1. **Backup first:** copy `design/reference.html` → `design/reference.orig.html`. The backup is
    never edited again; it is the proof of what Claude Design delivered.
 2. Read the reference once, whole. Identify the top-level sections (header, hero, …, footer).
@@ -54,7 +64,12 @@ rules, verification discipline).
    the following `</script>`) and read that range, never the whole file.
 3. **Annotate — attributes only, nothing else:**
    - each section element gets `id="<kebab-id>"` (`section[id]`, `header[id]`, `footer[id]` — the
-     selectors `spec-from-html.mjs` scans for);
+     selectors `spec-from-html.mjs` scans for); ids are unique across the whole site — on an extra page an id
+     another page already uses gets the page prefix (`about-hero`);
+   - **an extra page's header / footer**: compare them with the home reference (markup, classes, links). The
+     same → the home ids `header` / `footer` (shared: no row, no spec on this page). Different → stop and ask: a
+     variant of the shared component (a prop, `app/layout.tsx` picks it by page) or this page's own section with
+     its own id;
    - 6–15 key elements per section get `data-spec="<id>-<name>"` (section box needs no mark — its
      key is its id): headings, one body text, buttons, one representative card, media, absolutely
      positioned decor, every item of a repeated row.
@@ -90,7 +105,11 @@ rules, verification discipline).
    element or section isn't shown at that width), not a warning.
 6. Fill the status table in `CLAUDE.md`: Section (clean name), `id`, ⬜ (no node ids on line B).
    Fill `Reference:` above the table: `design/reference.html, 1440px · measured at 1440, 768, 375 ·
-   @media 640 / 768 / 1024` (or `· desktop only`).
+   @media 640 / 768 / 1024` (or `· desktop only`). An extra page: add its block below the home table (format in
+   the `CLAUDE.md` comment) — `### Page /<slug> — <name>`, its own `- Reference: design/<slug>/reference.html, …`
+   line, its table without the shared header / footer. Its `@media` boundaries (from `--probe`) must be the home
+   page's — the breakpoints are shared by the whole site; other boundaries → stop and ask. Its measured widths may
+   differ from the home page's (desktop only is fine).
 7. Show the table **with `gapBefore` per measured width** (`80 · 375: 48`) from the `page.json` files
    in one message and ask to confirm (merge / split / skip). Wait for the answer.
 
@@ -108,6 +127,10 @@ rules, verification discipline).
   only the weights actually used. A font that isn't on Google Fonts → stop and ask for files
   (`next/font/local`). More than 2 families → tell the user (same rule as figma-import).
 - Set `Tokens: ✅` in the status.
+- **An extra page** shares the tokens of `app/globals.css`: compare its CSS variables, fonts and sizes with them,
+  add only new ones, never fork a token per page; a different value for the same role (another primary colour,
+  another body font) → stop and ask. Its section spacing adds `mt-section-*` utilities only for `gapBefore`
+  values the existing ones don't cover.
 
 ## 3. Pull the section (fragment only)
 1. Read only this section's HTML fragment (grep the `id`, read that line range) plus the CSS rules
@@ -144,7 +167,10 @@ Tokens sections still apply where they are not Figma-specific, plus
 - `components/sections/<Name>.tsx`, Server Component, `<section id="<id>">`; `data-spec` values in
   the code = **exactly the keys annotated in the reference** — otherwise `section-check` can't
   match elements. Render in `app/page.tsx` in design order; spacing via `mt-section-*` from
-  `page.json`.
+  `page.json`. An extra page: `app/<slug>/page.tsx` — the first section creates it (a Server Component with
+  `<main>` and `export const metadata = { title: "<page name>" }`; `/seo-setup` completes it later). Header /
+  footer go to `app/layout.tsx` on a site with extra pages; their links follow `CLAUDE.md` → Conventions →
+  Several pages (`/#<id>`, `next/link`, `aria-current`).
 - Base classes = 360 px, then `md:` `lg:` `xl:` `2xl:` `3xl:`. Translate structure, don't copy
   coordinates: flex/grid + gap + padding; `max-w-*`; tokens only (no raw hex). Images:
   `next/image` with real `sizes`; `preload` only on the hero (LCP) image. Menus, accordions,
@@ -182,23 +208,25 @@ Tokens sections still apply where they are not Figma-specific, plus
    one more look at the width where its desktop structure starts (from the step 4 plan: usually
    `<id>-1024.png`; on an adaptive reference the matching `@media` boundary). Skip it when that
    width was measured (its numbers are checked) or the section keeps one structure.
-4. `node scripts/section-check.mjs --page` — every built section starts at its reference `y` at
+4. `node scripts/section-check.mjs --page` (an extra page: `--page --route <slug>`) — every built section starts at its reference `y` at
    every measured width (`design/page.json` and each `design/<W>/page.json`), no touching or
    overlapping at any width.
 
 ## 8. Finish
 - `pnpm lint`, then `pnpm typecheck`; fix until both pass.
 - Shared changes (`app/globals.css`, `app/layout.tsx`, shared components) → re-run `section-check`
-  for every ✅ section that uses them, and `--page`.
+  for every ✅ section that uses them, and `--page` — on every page that has built sections (`--route <slug>`).
 - Status table: section → ✅; Notes = spec + texts count, pixel diff with red-zone explanations,
   known differences, placeholders.
 - **Commit = everything this section touched** (`git status` first — including `design/<W>/` specs
-  and `page.json` of every extra width; ignored files stay out, never `git add -f`). Propose `feat(<id>): build section from reference` with the file list. Commit
+  and `page.json` of every extra width; an extra page: `app/<slug>/page.tsx` and everything under `design/<slug>/`; ignored files stay out, never `git add -f`). Propose `feat(<id>): build section from reference` with the file list. Commit
   only after the user says yes.
 
 ## Re-pull (a built section whose reference changed)
 Runs for a row whose Notes say `re-pull (change N)` — set by `/redesign`, which decides what to re-pull and has had
-the user save the new export over `design/reference.orig.html`. Asked to re-pull directly → suggest `/redesign`
+the user save the new export over `design/reference.orig.html` (an extra page: over its own
+`design/<slug>/reference.orig.html` — every page's export changes on its own; "Once per design change" below runs
+once per changed page). Asked to re-pull directly → suggest `/redesign`
 (it logs the change and counts the revision).
 
 **Once per design change — rebuild the annotated reference** (`/redesign` step 4 runs it before the first section;
@@ -252,7 +280,9 @@ Next: /clear, then /html-import <next section> (or /landing)
 ```
 
 ## Stop and ask when
-`design/reference.html` missing or doesn't render · sections not separable (one flat div soup and
+`design/reference.html` (or an extra page's `design/<slug>/reference.html`) missing or doesn't render · an extra
+page's header / footer differs from the home page's · an extra page's `@media` boundaries or token values differ
+from the home page's · sections not separable (one flat div soup and
 CSS blocks tag renaming) · annotation diff shows anything beyond added attributes · design width
 unknown · `--probe` says NOT / PARTLY ADAPTIVE (confirm desktop only or which widths) · new `@media`
 boundaries after a re-pull · font not on
