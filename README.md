@@ -349,5 +349,17 @@ Any phase, even after handover → `/redesign`. Never re-pull sections by hand.
   never invented.
 - **Commands.** The ones Claude gives you are PowerShell (for Warp); its own shell is Git Bash.
 
+## Changing the kit
+
+- **A new idea from a real order** → first a line in `BUILD.md` → "Відкладене" (what broke, in which project);
+  it becomes a card when it is taken into work.
+- **A change** → a new chat with the start message from `BUILD.md` → a card → your OK → one commit → push
+  ([How it works](#how-it-works)).
+- **The starter** gets the change through the `kit-sync` pull request — merge it when the group of cards is
+  finished ([`tools/README.md`](tools/README.md)).
+- **Orders already made** from the template don't change. A fix needed in a running order: check it with
+  `sync-starter.mjs <order folder> --check` first ([`tools/README.md`](tools/README.md) → "Fresh kit in an order
+  you are working on now"). Finished orders: don't touch.
+
 Repos: [landing-claude-kit](https://github.com/alexanderMartian/landing-claude-kit) ·
 [landing-starter](https://github.com/alexanderMartian/landing-starter)
