@@ -22,6 +22,13 @@
 // already exists, the widest width must equal its pageWidth — the primary artboard is never replaced by accident
 // (to start over with another design width, delete design/*.json first).
 //
+// Pages: the files are written next to the reference. design/reference.html is the home page (→ design/, as above);
+// design/<slug>/reference.html is the extra page /<slug> (→ design/<slug>/, its widths in design/<slug>/<W>/; the
+// primary-width, copyUpdated and stale-folder rules apply inside that folder). A slug is lowercase Latin kebab-case,
+// never only digits; privacy, thank-you and api are starter pages. On an extra page a section that already has a spec
+// on the home page (shared header / footer) stays in page.json but gets no spec or image there. Measure the home page
+// first. Section ids are unique across the site — an id with a spec on another extra page is a warning.
+//
 // Sections = elements matching `section[id], header[id], footer[id]`, in DOM order. Elements measured
 // inside a section = everything with [data-spec] + the section itself (its key = its id, like figma-import).
 // An element hidden at a width (display: none, zero size, invisible) is left out of that width's spec — the report
@@ -38,7 +45,7 @@
 // so a reference that uses them would render wrong). The server dies when the script exits.
 import { createServer } from "node:http";
 import { readFileSync, existsSync, mkdirSync, writeFileSync, readdirSync } from "node:fs";
-import { join, dirname, basename, extname, resolve, sep } from "node:path";
+import { join, dirname, basename, extname, resolve, relative, sep } from "node:path";
 
 // ---------- args ----------
 const argv = process.argv.slice(2);
@@ -54,6 +61,7 @@ const htmlArg = argv.find((a, i) => !a.startsWith("--") && !VALUE_FLAGS.includes
 const USAGE = [
   "Usage: node scripts/spec-from-html.mjs <reference.html> --probe [--width 1440]",
   "       node scripts/spec-from-html.mjs <reference.html> [--width 1920 | --widths 1440,768,375] [--section <id>] [--force | --keep-copy]",
+  "       <reference.html>: design/reference.html (home page → design/) or design/<slug>/reference.html (extra page → design/<slug>/)",
 ].join("\n");
 if (!htmlArg) {
   console.log(USAGE);
@@ -79,17 +87,49 @@ if (!widths.length) {
 }
 const primaryWidth = widths[0];
 const onlySection = flag("section");
-const dirOf = (w) => (w === primaryWidth ? "design" : join("design", String(w)));
 
-if (!probe && existsSync(join("design", "page.json"))) {
+// ---------- page of the site: the folder the reference lives in ----------
+// design/reference.html → the home page, files in design/; design/<slug>/reference.html → the extra page /<slug>,
+// files in design/<slug>/. A reference anywhere else writes into design/ (as before pages existed).
+const RESERVED_SLUGS = ["privacy", "thank-you", "api"];
+const relParts = relative(process.cwd(), dirname(htmlPath)).split(sep).filter(Boolean);
+let route = null;
+if (relParts[0] === "design" && relParts.length > 1) {
+  const slug = relParts[1];
+  if (relParts.length > 2 || /^\d+$/.test(slug) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    console.log(`BAD PLACE: ${htmlArg} — a reference lives in design/ (home page) or design/<slug>/ (an extra page; slug = lowercase Latin kebab-case, never only digits — digit folders are artboard widths)`);
+    process.exit(2);
+  }
+  if (RESERVED_SLUGS.includes(slug)) {
+    console.log(`BAD PLACE: design/${slug}/ — "${slug}" is a starter page (${RESERVED_SLUGS.join(", ")}), not a design page`);
+    process.exit(2);
+  }
+  route = slug;
+}
+const DESIGN = route ? join("design", route) : "design";
+const dirOf = (w) => (w === primaryWidth ? DESIGN : join(DESIGN, String(w)));
+
+if (!probe && existsSync(join(DESIGN, "page.json"))) {
   let existing;
-  try { existing = Number(JSON.parse(readFileSync(join("design", "page.json"), "utf8")).pageWidth); } catch { /* unreadable — regenerate */ }
+  try { existing = Number(JSON.parse(readFileSync(join(DESIGN, "page.json"), "utf8")).pageWidth); } catch { /* unreadable — regenerate */ }
   if (existing && existing !== primaryWidth) {
-    console.log(`PRIMARY MISMATCH: design/page.json is ${existing}px, the widest width of this run is ${primaryWidth}px.`);
-    console.log(`  Include ${existing} in --widths (it stays the primary artboard), or delete design/*.json to start over with another design width.`);
+    console.log(`PRIMARY MISMATCH: ${DESIGN}/page.json is ${existing}px, the widest width of this run is ${primaryWidth}px.`);
+    console.log(`  Include ${existing} in --widths (it stays the primary artboard), or delete ${DESIGN}/*.json to start over with another design width.`);
     process.exit(2);
   }
 }
+
+// Shared sections (header, footer): on an extra page a section whose spec already exists on the home page (design/)
+// stays in this page's page.json (positions) but gets no spec / image here — it is checked on the home page.
+// The same id on another extra page is a warning: section ids are unique across the site.
+const homeIds = new Set(
+  route && existsSync("design") ? readdirSync("design").filter((f) => f.endsWith(".spec.json")).map((f) => basename(f, ".spec.json")) : []
+);
+const otherPageDirs = existsSync("design")
+  ? readdirSync("design", { withFileTypes: true })
+      .filter((d) => d.isDirectory() && !/^\d+$/.test(d.name) && d.name !== route)
+      .map((d) => join("design", d.name))
+  : [];
 
 // ---------- one-shot static server (serves the reference's folder) ----------
 const root = dirname(htmlPath);
@@ -339,9 +379,9 @@ async function collectTexts(page, sid) {
 // ---------- copyUpdated guard: read the primary specs once, before anything is written ----------
 const readSpec = (path) => { try { return JSON.parse(readFileSync(path, "utf8")); } catch { return null; } };
 const marked = new Set(); // section ids whose primary spec carries "copyUpdated": true
-if (existsSync("design"))
-  for (const f of readdirSync("design").filter((f) => f.endsWith(".spec.json")))
-    if (readSpec(join("design", f))?.copyUpdated === true) marked.add(basename(f, ".spec.json"));
+if (existsSync(DESIGN))
+  for (const f of readdirSync(DESIGN).filter((f) => f.endsWith(".spec.json")))
+    if (readSpec(join(DESIGN, f))?.copyUpdated === true) marked.add(basename(f, ".spec.json"));
 const keepTargets = [...marked].filter((id) => !onlySection || id === onlySection);
 const keepWarning = keepCopy && !probe && !keepTargets.length
   ? `--keep-copy changes nothing: no ${onlySection ? `"copyUpdated" mark on ${onlySection}` : 'section has a "copyUpdated" mark'}`
@@ -372,6 +412,16 @@ for (const w of widths) {
       console.log(`NOT FOUND: no section with id="${onlySection}" (have: ${found.map((s) => s.id).join(", ")})`);
       await finish(2);
     }
+    if (route) {
+      if (!existsSync(join("design", "page.json")))
+        warnings.push("the home page is not measured yet (no design/page.json) — shared sections (header, footer) can't be recognised; measure design/reference.html first");
+      const shared = found.filter((s) => homeIds.has(s.id)).map((s) => s.id);
+      if (shared.length) out.push(`  shared (home): ${shared.join(", ")} — in page.json only, spec skipped (checked on the home page)`);
+    }
+    for (const s of found) {
+      const others = otherPageDirs.filter((d) => existsSync(join(d, `${s.id}.spec.json`)));
+      if (others.length) warnings.push(`${s.id}: also has a spec in ${others.map((d) => `${d}/`).join(", ")} — section ids must be unique across the site`);
+    }
   }
 
   // page.json of this width (sections hidden at this width are left out).
@@ -395,6 +445,7 @@ for (const w of widths) {
   // per-section spec + screenshot
   const targets = (onlySection ? found.filter((s) => s.id === onlySection) : found);
   for (const s of targets) {
+    if (homeIds.has(s.id)) continue; // shared section of an extra page — reported once above
     const specPath = join(dir, `${s.id}.spec.json`);
     if (marked.has(s.id) && !force && !keepCopy) {
       out.push(`  ${s.id}: SKIPPED — primary spec has "copyUpdated": true (texts rewritten by /client-copy; the mark covers every width); use --keep-copy (new specs, keep the mark) or --force (drop it)`);
@@ -445,10 +496,10 @@ for (const w of widths) {
 }
 
 // Extra artboard folders left over from an earlier run with other widths.
-const stale = existsSync("design")
-  ? readdirSync("design", { withFileTypes: true })
+const stale = existsSync(DESIGN)
+  ? readdirSync(DESIGN, { withFileTypes: true })
       .filter((d) => d.isDirectory() && /^\d+$/.test(d.name) && !widths.includes(Number(d.name)))
-      .map((d) => `design/${d.name}/`)
+      .map((d) => `${DESIGN}/${d.name}/`)
   : [];
 if (stale.length) warnings.push(`${stale.join(", ")} not measured in this run — section-check still uses it; delete it if that width was dropped`);
 
