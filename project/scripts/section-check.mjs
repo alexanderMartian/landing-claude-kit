@@ -25,7 +25,7 @@
 // artboard's png (transparent parts of the reference are not compared; red zones are listed; > 10% = issue).
 // Widths = the standard list + every artboard width (no duplicates); --widths replaces the whole list.
 // At every width it runs layout rules (overflow, small text, tap targets, overlaps, clipped text, upscaled images,
-// invisible blocks); above the widest artboard it reports content that stretched. A text height mismatch that
+// invisible blocks, uneven wrap of equal items); above the widest artboard it reports content that stretched. A text height mismatch that
 // matches the Figma "Vertical trim" signature or a 1.5 line height where the design has `normal` gets a hint.
 // Page mode: at every artboard width every built section must start at that artboard's y (±2 px); at other widths
 // (rules from the nearest artboard's map) sections that have a gap in the design must not touch, and no section may
@@ -586,6 +586,33 @@ async function rules(page, width) {
       // 7. invisible blocks (stuck enter animation)
       const ghost = [...section.querySelectorAll("*")].filter((el) => { const r = el.getBoundingClientRect(); return r.height > 40 && Number(getComputedStyle(el).opacity) < 0.05; });
       if (ghost.length) issues.push(`invisible (opacity 0): ${ghost.slice(0, 2).map(window.__label).join(" | ")}`);
+      // 8. uneven wrap (responsive-patterns rule 10): one repeated component (≥ 3, same tag + classes) in a wrapping
+      //    flex row that breaks into rows of different counts (3 + 1) or whose columns don't line up. Chips (items
+      //    with text only — free length) and [data-allow-wrap] (the design draws the wrap) are exempt.
+      const wraps = [];
+      for (const el of all) {
+        const s = getComputedStyle(el);
+        if (!s.display.includes("flex") || s.flexWrap === "nowrap" || s.flexDirection.startsWith("column")) continue;
+        if (el.closest("[data-allow-wrap]")) continue;
+        const kids = [...el.children].filter(window.__visible);
+        if (kids.length < 3) continue;
+        const sig = (k) => `${k.tagName}|${typeof k.className === "string" ? k.className.trim() : ""}`;
+        if (new Set(kids.map(sig)).size !== 1) continue;
+        if (kids.every((k) => k.children.length === 0)) continue;
+        const lines = [];
+        for (const k of kids) {
+          const r = k.getBoundingClientRect();
+          let line = lines.find((l) => Math.abs(l.top - r.top) <= 2);
+          if (!line) lines.push((line = { top: r.top, lefts: [] }));
+          line.lefts.push(Math.round(r.left));
+        }
+        if (lines.length < 2) continue;
+        const counts = lines.map((l) => l.lefts.length);
+        const sameCount = counts.every((c) => c === counts[0]);
+        const aligned = sameCount && lines.every((l) => l.lefts.every((x, i) => Math.abs(x - lines[0].lefts[i]) <= 2));
+        if (!aligned) wraps.push(`${window.__label(el)} rows ${counts.join(" + ")}${sameCount ? " (columns don't line up)" : ""}`);
+      }
+      if (wraps.length) issues.push(`uneven wrap (use grid — responsive-patterns rule 10): ${wraps.slice(0, 3).join(" | ")}`);
       return issues;
     },
     { sid: id, width }
