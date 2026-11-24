@@ -20,8 +20,9 @@ Package: <Basic | Standard | Premium | custom | portfolio>. Live URL: <https://.
 - Design source: <figma | claude-design>
 - Figma file: <exact file name as shown in Figma>   <!-- line A only; figma-import checks it against the file open in Figma -->
 - Figma link: <https://www.figma.com/design/...> — a copy in my drafts, read through the Figma MCP Bridge plugin   <!-- line A only -->
-- Artboards: <W> <node-id> (primary) · <W> <node-id> · …   <!-- line A only; filled by figma-import step 1 after the user confirms; primary = widest → design/, every other artboard → design/<W>/; one artboard = one entry -->
-- Reference: design/reference.html, <W>px · measured at <W>, <W>, … · @media <N> / <N> / …  | desktop only   <!-- line B only; widths and @media boundaries from spec-from-html --probe, confirmed by the user (the boundaries are our breakpoints); untouched backup in design/reference.orig.html -->
+- Artboards: <W> <node-id> (primary) · <W> <node-id> · …   <!-- line A only; home page — an extra page has its own line under its table; filled by figma-import step 1 after the user confirms; primary = widest → design/, every other artboard → design/<W>/; one artboard = one entry -->
+- Reference: design/reference.html, <W>px · measured at <W>, <W>, … · @media <N> / <N> / …  | desktop only   <!-- line B only; home page — an extra page has its own line under its table; widths and @media boundaries from spec-from-html --probe, confirmed by the user (the boundaries are our breakpoints); untouched backup in design/reference.orig.html -->
+- Pages: / (home)   <!-- pages built from the design; an extra page (Premium, or the "Additional page" extra) is added as ` · /<slug> — <name>` (e.g. `/ (home) · /about — About us`). Privacy / 404 / thank-you are starter pages — never listed here -->
 - Language: <uk | en | ...>
 - Main CTA: <the one action a visitor must take, e.g. "Book a table">
 - Form: <resend | slack | telegram | other: ...>
@@ -37,7 +38,12 @@ Package: <Basic | Standard | Premium | custom | portfolio>. Live URL: <https://.
 |---|---|---|---|---|---|
 | 1 | <filled by figma-import / html-import step 1> | `<id>` | <node-id; extra artboards: `· 375: <node-id>` (`375: —` = not on that artboard); — on line B> | ⬜ | |
 
-Status: ⬜ not started · 🔄 in progress · ✅ done (spec match at every artboard width + rules OK at 360–2560 + lint/typecheck + committed) · Notes `re-pull (change N)` / `new (change N)` = a design change in progress (`/redesign` continues it)
+Status: ⬜ not started · 🔄 in progress · ✅ done (spec match at every artboard width + rules OK at 360–2560 + lint/typecheck + committed) · Notes `re-pull (change N)` / `new (change N)` = a design change in progress (`/redesign` continues it) · Header and footer (`app/layout.tsx`) are rows of the home table only — an extra page's table lists only its own sections
+
+<!-- An extra page gets its own block below, in the order of `Pages:` — written by figma-import / html-import step 1:
+### Page /<slug> — <name>
+- Artboards: …   (line A, same format as above)  |  - Reference: design/<slug>/reference.html, …   (line B)
+| # | Section | id | Figma node | Status | Notes |   (same columns and statuses as the home table) -->
 
 ## Stack
 Next.js (App Router) + TypeScript · Tailwind CSS · shadcn/ui · lucide-react · Motion (`motion/react`) ·
@@ -55,18 +61,19 @@ GSAP only if the client asked for it. Sanity CMS only when `CMS: sanity` (not im
 - `pnpm dev` — dev server on http://localhost:3000
 - `pnpm lint` / `pnpm typecheck` (runs `next typegen` first — route types like `LayoutProps`) / `pnpm format`
 - `pnpm build` then `pnpm start` — production build; `pnpm prod` — build + start on port 3001 (for Lighthouse)
-- `pnpm qa:visual [paths...]` — whole-page screenshots + checks at the standard widths (dev server must run)
+- `pnpm qa:visual [paths...]` — whole-page screenshots + checks at the standard widths (dev server must run); pass every page of `Pages:` (`/ /about`)
 - `pnpm qa:lh` — Lighthouse summary (production server must run)
-- `node scripts/section-check.mjs <section-id> [--widths 360,1920]` — one section vs `design/<id>.*` (and `design/<W>/<id>.*` at every extra artboard width) + layout rules at 360–2560 → `.qa/sections/`
-- `node scripts/section-check.mjs --page` — every section's position on the page vs `design/page.json` and each `design/<W>/page.json` (gaps between sections)
-- `node scripts/spec-from-html.mjs design/reference.html --probe [--width 1440]` — line B only: is the reference adaptive, its `@media` boundaries, proposed widths (writes nothing)
-- `node scripts/spec-from-html.mjs design/reference.html [--width 1920 | --widths 1440,768,375] [--section <id>] [--force | --keep-copy]` — line B only: measure the annotated reference → `design/page.json`, `*.spec.json`, `*.png` (+ `design/<W>/` per extra width)
-- `node scripts/design-compare.mjs [--offsets | --measure "<text>" | --shots [--section <id>]] [--width <W>]` — manual measuring helpers (beacons from specs, text positions, side-by-side shots); `--width` picks the artboard
+- `node scripts/section-check.mjs <section-id> [--route <slug>] [--widths 360,1920]` — one section vs `design/<id>.*` (and `design/<W>/<id>.*` at every extra artboard width) + layout rules at 360–2560 → `.qa/sections/`; `--route <slug>` = an extra page: opens `/<slug>` and reads `design/<slug>/`; without it — the home page and `design/`
+- `node scripts/section-check.mjs --page [--route <slug>]` — every section's position on the page vs `design/page.json` and each `design/<W>/page.json` (gaps between sections); `--route` as above
+- `node scripts/spec-from-html.mjs design/reference.html --probe [--width 1440]` — line B only: is the reference adaptive, its `@media` boundaries, proposed widths (writes nothing); an extra page: `design/<slug>/reference.html`
+- `node scripts/spec-from-html.mjs design/reference.html [--width 1920 | --widths 1440,768,375] [--section <id>] [--force | --keep-copy]` — line B only: measure the annotated reference → `design/page.json`, `*.spec.json`, `*.png` (+ `design/<W>/` per extra width); writes next to the reference it measures (`design/<slug>/reference.html` → `design/<slug>/`)
+- `node scripts/design-compare.mjs [--offsets | --measure "<text>" | --shots [--section <id>]] [--width <W>] [--route <slug>]` — manual measuring helpers (beacons from specs, text positions, side-by-side shots); `--width` picks the artboard, `--route` the extra page
 - shadcn component: `pnpm dlx shadcn@latest add <name>` (style `new-york`, see `components.json`)
 - `pnpm check:size` — OpenNext build for Cloudflare + Worker size (limit since 2026-09-04: 64 MiB uncompressed on every plan — "Total Upload" in the output; gzip is shown for reference only). Linux/CI only — on Windows Cloudflare builds it for you after push; don't run it locally
 
 ## Structure
 - `app/` — routes; `app/layout.tsx` holds fonts, metadata defaults, JSON-LD, `<MessengerButton />`
+- `app/<slug>/page.tsx` — an extra page from the design (`Pages:`): its sections in design order and its own `metadata`. Reserved slugs: `privacy`, `thank-you`, `api`
 - `app/privacy/page.tsx` (every package), `app/not-found.tsx` (custom 404), `app/thank-you/page.tsx` (Standard+; deleted on Basic) — texts in `content/site.ts`
 - `app/api/contact/route.ts` — lead form endpoint (`FORM_PROVIDER` switch); `app/api/subscribe/route.ts` — newsletter signup (Standard+)
 - `components/ui/` — shadcn (generated; edit only when needed)
@@ -80,13 +87,15 @@ GSAP only if the client asked for it. Sanity CMS only when `CMS: sanity` (not im
   Line A (figma), written by `figma-import`: `page.json` (section positions and gaps), per section `<id>.png` + `<id>.spec.json`.
   Line B (claude-design): `reference.html` (annotated with `id`/`data-spec` attributes only) + `reference.orig.html` (untouched backup) + the same `page.json` / `*.spec.json` / `*.png` generated by `spec-from-html.mjs`.
   Several artboards (Figma mobile / tablet frames, or extra measured widths of an adaptive reference): the widest stays in `design/`, every other one in `design/<W>/` with the same `page.json` / `<id>.spec.json` / `<id>.png`.
+  Extra pages: everything of one page lives in `design/<slug>/` — the same `page.json` / `<id>.spec.json` / `<id>.png`, its artboards in `design/<slug>/<W>/`, on line B its own `reference.html` + `reference.orig.html`. A slug is lowercase Latin kebab-case and never only digits (digit folders are artboard widths).
   `*.png` anywhere under `design/` is gitignored (`design/**/*.png`).
 
 ## Conventions
 - Server Components by default. `"use client"` only for interactivity (Motion, forms, toggles) and keep those components small.
 - Mobile-first Tailwind. Check 360px first.
 - No fixed heights on text, cards or sections: no `h-*`, no `max-h-*` + `overflow-hidden` on text. Height comes from content; sections use `min-h-*`; text width via `max-w-*`. Fixed sizes only for icons, avatars, dots.
-- Spacing between sections: `mt-section-*` utilities (from `design/page.json`), set on the section in `app/page.tsx`; sections accept `className`.
+- Spacing between sections: `mt-section-*` utilities (from `design/page.json`), set on the section in the page that renders it (`app/page.tsx` or `app/<slug>/page.tsx`); sections accept `className`.
+- Several pages: section ids are unique across the whole site (`about-hero`, never a second `hero`). Header and footer are shared (`app/layout.tsx`) and built from the home design. Links to home sections are `/#<id>` (they work from every page), links between pages use `next/link` (`/<slug>`), the current page's nav link gets `aria-current="page"`. A one-page site keeps plain `#<id>` anchors.
 - Colors, radii, fonts come from theme tokens — no raw hex values in components. Merge classes with `cn()`.
 - Images: always `next/image` with `width`/`height` or `fill` + `sizes`. Only the hero (LCP) image gets the `preload` prop — the official Next 16 replacement for the deprecated `priority`. Don't use `loading="eager"` + `fetchPriority="high"` instead: it gives no preload hint in `<head>`.
 - Fonts: `next/font`, families as in the design, `display: "swap"`. An extra family gets its own token/utility; never swap `--font-sans` for one section.
@@ -97,7 +106,7 @@ GSAP only if the client asked for it. Sanity CMS only when `CMS: sanity` (not im
 - Social icons: `<SocialIcons />` / `<BrandIcon />` with brand SVGs from Simple Icons (CC0). Lucide has no brand logos — use it only for generic UI icons.
 - `next` stays ≥ 16.2.3 and is updated together with `@opennextjs/cloudflare` (the adapter supports specific Next versions).
 - Secrets only in env vars: `FORM_PROVIDER`, `RESEND_API_KEY`, `SLACK_WEBHOOK_URL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `CONTACT_FROM_EMAIL`, `CONTACT_TO_EMAIL`, newsletter keys (`BREVO_API_KEY`, `BREVO_LIST_ID`). Never `NEXT_PUBLIC_` for secrets. Keep `.env.example` updated (it also lists `PRODUCTION_URL` — a Cloudflare build variable set only on launch day — and the public values `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_ENV` and, when used, `NEXT_PUBLIC_UMAMI_WEBSITE_ID` / `NEXT_PUBLIC_GA_ID`).
-- SEO: scope depends on the `SEO:` switch — `/seo-setup` does `hygiene` or `full`. The domain lives only in `lib/site-url.ts` (`SITE_URL`, `IS_PRODUCTION`). Live vs test is decided by the build in `next.config.ts`: live only when Cloudflare builds `main` AND `PRODUCTION_URL` is set (typed on launch day, `/deploy` step 7); everything else is test (noindex, `[PREVIEW]` leads) — fail-closed. Never type `NEXT_PUBLIC_ENV` / `NEXT_PUBLIC_SITE_URL` in the Cloudflare dashboard. Exactly one `<h1>` per page; `<html lang>` set.
+- SEO: scope depends on the `SEO:` switch — `/seo-setup` does `hygiene` or `full`. The domain lives only in `lib/site-url.ts` (`SITE_URL`, `IS_PRODUCTION`). Live vs test is decided by the build in `next.config.ts`: live only when Cloudflare builds `main` AND `PRODUCTION_URL` is set (typed on launch day, `/deploy` step 7); everything else is test (noindex, `[PREVIEW]` leads) — fail-closed. Never type `NEXT_PUBLIC_ENV` / `NEXT_PUBLIC_SITE_URL` in the Cloudflare dashboard. Exactly one `<h1>` per page; `<html lang>` set; every extra page exports its own `metadata` — scope by `/seo-setup`.
 - Accessibility: semantic tags (`header`, `main`, `section` with headings, `footer`), labels on all inputs, visible focus, links for navigation / buttons for actions, alt text on meaningful images (`alt=""` on decorative).
 - TypeScript strict: no `any`, no unnecessary `!`.
 - Never invent testimonials, reviews, client logos, stats or awards. Design copy (Lorem ipsum included) is rendered verbatim; fake copy is marked with a `// PLACEHOLDER: ...` comment above the field in `content/site.ts` — never inside the rendered text or `alt`. `alt` describes the image.
