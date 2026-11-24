@@ -534,15 +534,37 @@ async function rules(page, width) {
       // 3. small text
       const small = texts.filter((el) => parseFloat(getComputedStyle(el).fontSize) < 14 && !el.closest("[data-allow-small]"));
       if (small.length) issues.push(`text < 14px: ${small.slice(0, 3).map((el) => `${window.__label(el)} ${getComputedStyle(el).fontSize}`).join(" | ")}`);
-      // 4. tap targets (touch widths only; inline links inside text are exempt)
+      // 4. tap targets (touch widths only; inline links inside text are exempt). The hit area = the element box plus
+      //    its absolutely positioned ::before / ::after when the element itself is positioned — the usual way to
+      //    enlarge a small control (`relative` + `after:absolute after:-inset-y-1`); then it is the pseudo-element's
+      //    containing block and the resolved insets are relative to its padding box. Any other pseudo-element is
+      //    ignored (never hides a real problem).
+      const hitBox = (el) => {
+        const r = el.getBoundingClientRect();
+        const box = { left: r.left, top: r.top, right: r.right, bottom: r.bottom, grown: false };
+        const s = getComputedStyle(el);
+        if (s.position === "static") return box;
+        for (const which of ["::before", "::after"]) {
+          const p = getComputedStyle(el, which);
+          if (p.content === "none" || p.content === "normal" || p.display === "none" || p.position !== "absolute") continue;
+          const [l, t, w, h] = [p.left, p.top, p.width, p.height].map(parseFloat);
+          if (![l, t, w, h].every(Number.isFinite)) continue;
+          const x = r.left + parseFloat(s.borderLeftWidth) + l, y = r.top + parseFloat(s.borderTopWidth) + t;
+          if (x < box.left || y < box.top || x + w > box.right || y + h > box.bottom) box.grown = true;
+          box.left = Math.min(box.left, x); box.top = Math.min(box.top, y);
+          box.right = Math.max(box.right, x + w); box.bottom = Math.max(box.bottom, y + h);
+        }
+        return box;
+      };
       if (width < 1024) {
         const tap = all.filter((el) => el.matches("a[href], button, input:not([type=hidden]), select, textarea, [role=button], summary"))
           .filter((el) => getComputedStyle(el).display !== "inline")
           // Not for people: honeypots / hidden controls (aria-hidden, inert, tabindex=-1 off-screen).
           .filter((el) => !el.closest("[aria-hidden=true], [inert]"))
           .filter((el) => { const r = el.getBoundingClientRect(); return !(el.tabIndex < 0 && (r.right <= 0 || r.left >= innerWidth)); })
-          .filter((el) => { const r = el.getBoundingClientRect(); return r.width < 44 || r.height < 44; });
-        if (tap.length) issues.push(`tap target < 44px: ${tap.slice(0, 3).map((el) => { const r = el.getBoundingClientRect(); return `${window.__label(el)} ${Math.round(r.width)}×${Math.round(r.height)}`; }).join(" | ")}`);
+          .map((el) => ({ el, b: hitBox(el) }))
+          .filter(({ b }) => b.right - b.left < 44 || b.bottom - b.top < 44);
+        if (tap.length) issues.push(`tap target < 44px: ${tap.slice(0, 3).map(({ el, b }) => { const r = el.getBoundingClientRect(); return `${window.__label(el)} ${Math.round(r.width)}×${Math.round(r.height)}${b.grown ? ` (hit area ${Math.round(b.right - b.left)}×${Math.round(b.bottom - b.top)})` : ""}`; }).join(" | ")}`);
       }
       // 4b. pointer cursor on everything clickable (mouse widths only). Tailwind v4 gives buttons cursor: default.
       if (width >= 1024) {
