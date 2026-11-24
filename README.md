@@ -271,5 +271,40 @@ design/
 
 `design/` is for building only — remove it before you hand the repo to the client.
 
+## Skills
+
+A skill is a step-by-step procedure Claude follows when you type its command. Most of the time you only type
+`/landing` — it names the right skill in its `Next:` line.
+
+| Skill | When | What it does |
+|---|---|---|
+| `/landing` | any time — "what's next?" | the orchestrator: intake, scaffold, then routes every phase to the right skill; never builds anything itself |
+| `/figma-import` | build, line A | builds one section from Figma ([Building sections](#building-sections)); also re-pulls a changed section for `/redesign` |
+| `/html-import` | build, line B | the same from the HTML reference |
+| `/client-copy` | when texts are missing or must be rewritten | writes the copy within the design's length limits; shows a review table, writes to `content/site.ts` only after your OK. Real client — only the client's facts, gaps become `// PLACEHOLDER` questions; portfolio — invented copy is fine, reviews get a visible "sample" label |
+| `/seo-setup` | qa, every project | `hygiene` or `full` by the `SEO:` switch; keyword phrases for visible text go through `/client-copy` |
+| `/analytics` | qa, when `Analytics:` is not `no` | Umami, or GA4 with the cookie banner; the `lead` / `newsletter_signup` events; the analytics paragraph in the Privacy page |
+| `/animate` | qa, after `visual-qa` — required | scroll reveals and hover effects, CSS first, `prefers-reduced-motion` everywhere; never animates the first screen |
+| `/redesign` | the client changed the design, any phase | [below](#when-the-client-changes-the-design) |
+| `/deploy` | any time after scaffold | from the repo to the client's Cloudflare account: steps 0–6 — preview link, 7–9 — launch, live checks, handover |
+
+Every skill reports in Ukrainian in a few lines and stops; nothing is committed without your yes.
+
+## Agents
+
+An agent is a separate Claude with a fresh context and only read tools: it checks and reports, it never edits.
+The fixes are made afterwards in your main session. Claude never starts an agent by itself — `/landing` names it,
+you ask for it: "use visual-qa on / /about /privacy /thank-you".
+
+| Agent | Needs | Checks | Model |
+|---|---|---|---|
+| `visual-qa` | dev server (`pnpm dev`, port 3000) | every page at 360 / 412 / 768 / 1024 / 1440 / 1920 in a real browser: console and network errors, broken images, overflow, dead links, mobile menu, keyboard focus, animations; then looks at a few screenshots for what code can't measure | Sonnet |
+| `landing-auditor` | production build (`pnpm prod`, port 3001) | Lighthouse on mobile, median of 3 runs per page, Core Web Vitals, top performance fixes; static SEO checks by the `SEO:` switch | Haiku |
+| `code-reviewer` | nothing running | the whole codebase before deploy (or the current changes): build health, dependencies, security, server/client boundary, performance, accessibility (WCAG 2.2), the project's Conventions, launch readiness; every finding verified in the code | Sonnet |
+
+A local Lighthouse run is a test build: analytics and the cookie banner never load there. The real numbers with
+them come from PageSpeed Insights on the live site. Done needs no Critical items from `code-reviewer` and
+Lighthouse ≥ 90 on mobile.
+
 Repos: [landing-claude-kit](https://github.com/alexanderMartian/landing-claude-kit) ·
 [landing-starter](https://github.com/alexanderMartian/landing-starter)
