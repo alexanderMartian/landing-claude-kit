@@ -79,10 +79,10 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
 | 21 | `landing-starter` (окремий репозиторій) | ✅ 2026-11-17 | template-репозиторій alexanderMartian/landing-starter (private): create-next-app + OpenNext, сторінки Privacy / 404 / thank-you, форми, файли kit'а всередині; перевірено (рішення «STARTER») |
 | 22 | Скіл `/deploy` | ✅ 2026-11-18 | `deploy/SKILL.md` (кроки 0–9, стан у `Deploy:`), `client-messages.md`, `troubleshooting.md`; starter: правило живий/тестовий, `[PREVIEW]`, wrangler.jsonc. Справжня перевірка — на тестових проєктах Олександра (рішення «ДЕПЛОЙ») |
 | 23 | KIT-TODO v1 → kit v2 (відкриті пункти) | ✅ 2026-11-23 | 27 відкритих пунктів v1 + 3 з «Next steps» звірено з v2 і перевірено другим чатом: живе → картки №34, №36, №37 і розділ «Відкладене»; окремого KIT-TODO.md у v2 немає (рішення Олександра); таблиця вердиктів — в архіві |
-| 24 | `README.md` | 🔄 | пишеться В КІНЦІ, коли всі інструменти працюють · 2026-11-17: ПОЧАТО — README.md у корені kit'а з розділом «How it works» (прості англ. слова: GitHub — головне місце; новий чат; ПК + git pull; starter оновлює Claude; нове замовлення; одне правило) і таблицею «що де». Повний посібник (скіли, агенти, процес замовлення) — наприкінці збірки; має посилатися на `tools/README.md`, не дублювати. Включити розділ про Figma MCP Bridge (сервер + плагін, див. «Нотатки → Figma MCP Bridge»). З KIT-TODO v1 (№23): Windows — Bash у Claude Code = Git Bash зі своїм PATH (nvm-sh), після оновлення Node перевірити `node -v` і всередині Claude; дизайн — HTML-файл (Claude Design) → html-import + design-compare, не figma-import |
+| 24 | `README.md` | 🔄 | пишеться В КІНЦІ, коли всі інструменти працюють · 2026-11-17: ПОЧАТО — README.md у корені kit'а з розділом «How it works» (прості англ. слова: GitHub — головне місце; новий чат; ПК + git pull; starter оновлює Claude; нове замовлення; одне правило) і таблицею «що де». Повний посібник (скіли, агенти, процес замовлення) — наприкінці збірки; має посилатися на `tools/README.md`, не дублювати. Включити розділ про Figma MCP Bridge (сервер + плагін, див. «Нотатки → Figma MCP Bridge»). З KIT-TODO v1 (№23): Windows — Bash у Claude Code = Git Bash зі своїм PATH (nvm-sh), після оновлення Node перевірити `node -v` і всередині Claude; дизайн — HTML-файл (Claude Design) → html-import + design-compare, не figma-import · З №27: описати багатосторінковість (`Pages:`, `design/<slug>/`, `--route`, один Figma-файл / HTML на сторінку) |
 | 25 | Процес re-pull → скіл `/redesign` | ✅ 2026-11-23 | скіл `/redesign` (зміна дизайну в будь-якій фазі: що змінилось → список-стоп → лише змінені секції; тексти `/client-copy` лишаються, питання — лише коли клієнт змінив слова в дизайні; гілка для живого сайту; лічильник ревізій) + `design-diff.mjs`; «Re-pull» у figma-import / html-import; `spec-from-html --keep-copy`; landing / CLAUDE.md / settings.json. Перевірено на фікстурах; справжня перевірка — на першій зміні дизайну в замовленні (рішення «REDESIGN») |
 | 26 | Мульти-артборд: мобільний/планшетний макет як другий вимірюваний spec | ✅ 2026-11-20 | кожна ширина-артборд → свій spec у `design/<W>/` (головна — `design/`): section-check, spec-from-html (`--probe` / `--widths`), design-compare (`--width`), figma-import (пошук і групування артбордів), html-import (зонд адаптивності, бандл), breakpoints (якорі на артбордах); starter db1ad13 (`.gitignore`); 26j — крок 7 дивиться скриншот ширини перемикання на десктопну структуру. Лінію B перевірено наскрізно в чаті на Nudge AI; лінію A — на першому замовленні з кількома артбордами (рішення «АРТБОРДИ») |
-| 27 | Багатосторінковість: додаткова сторінка за макетом | 🔄 | 2026-11-24: варіант «сторінка = папка» (`design/<slug>/`, `app/<slug>/page.tsx`, `--route <slug>`, id унікальні на весь сайт, шапка/футер спільні з головної — відрізняються в макеті → стоп і питати; артборди в кожної сторінки свої; лінія A — той самий Figma-файл, лінія B — окремий HTML на сторінку). Картки: 27a CLAUDE.md ✅ · 27b packages.md ✅ · 27c section-check ✅ · 27d spec-from-html ✅ · 27e design-compare ✅ · 27f design-diff ✅ · 27g visual-check ✅ · 27h landing ✅ · 27i figma-import ✅ · 27j html-import ✅ · 27k redesign ✅ · 27l seo-setup ✅ · 27m client-copy ✅ · 27n animate ✅ · 27o breakpoints ✅ · 27p responsive-patterns ✅ · 27q visual-qa ✅ · 27r landing-auditor ✅ · 27s code-reviewer ✅ · 27t starter (canonical privacy/thank-you, `.gitignore`) · 27u CLAUDE.md `lib/metadata.ts` ✅ · закриття. PR у starter — мерджити після 27c–27g. Початковий опис: Premium (1 сторінка на вибір) і extra «Additional page $45». Зараз kit — одна сторінка (одна таблиця секцій, один page.json, section-check --page). Треба: таблиця секцій і page.json на кожну сторінку, figma-import/html-import/section-check з параметром сторінки. Типові Privacy/404/thank-you — НЕ тут, вони в starter (№21) |
+| 27 | Багатосторінковість: додаткова сторінка за макетом | ✅ 2026-11-24 | сторінка = папка `design/<slug>/` + `app/<slug>/page.tsx` + `--route <slug>` у скриптах; шаблон CLAUDE.md, packages, 5 скриптів, 7 скілів, 2 довідники, 3 агенти — посторінково; SEO — canonical у кожній сторінці (`pageMetadata()`). Справжня перевірка — на першому замовленні з додатковою сторінкою (рішення «СТОРІНКИ») |
 | 28 | Скіл `/analytics` (Umami / GA4 + cookie-банер) | ✅ 2026-11-20 | `analytics/SKILL.md`, `snippets.md` (перевірений код), `troubleshooting.md`; узгоджено /landing, /deploy, project/CLAUDE.md; starter e454cfa. Перевірено в копії starter'а; справжня перевірка — на першому проєкті з Umami / GA4 (рішення «АНАЛІТИКА») |
 | 29 | Оновлення landing-starter (планове) | ⬜ | раз на 1–2 місяці або перед замовленням, якщо давно не оновлювали: `pnpm up` (Next разом з @opennextjs/cloudflare), повторити перевірку збірки (рецепт — «Нотатки → Starter»: свіжий клон → typecheck/lint/build → cf:build + розмір Worker'а → workerd) → коміт у шаблон. Оформити як скіл або чеклист. Файли kit'а в starter приходять самі (PR kit-sync, №32). Альтернативу «генерувати starter щоразу заново» відхилено: свіжі версії ламають несподівано (cacheComponents, typegen), код щоразу інший (повернулись би баги honeypot / Slack), дорого; шаблон + pnpm-lock = однакові перевірені версії |
 | 30 | `tools/sync-starter.mjs` (ручна синхронізація kit → starter) | ✅ 2026-11-17 | скрипт у корені kit'а: звіт + синхронізація, `--check`; правила — масив RULES; інструкція — `tools/README.md`. Тепер запасний шлях (основний — №32) |
@@ -95,10 +95,9 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
 | 37 | Нові правила `scripts/section-check.mjs` | ✅ 2026-11-24 | правило 8 «uneven wrap» (3 + 1 і криві колонки однакових елементів у `flex-wrap`; `data-allow-wrap`); tap target рахує зону `::before/::after`; дрібний текст — без `aria-hidden`-макетів, `data-allow-small` для бейджів / eyebrow; `trimHint` без padding. Перевірено на тестовому сайті в браузері |
 
 ### Рекомендований порядок (2026-11-24)
-1. **№27** багатосторінковість — перед тим, як продавати Premium / «Additional page».
-2. **№29** планове оновлення starter'а — не раніше ~середини січня 2027 (starter перевірено 16.11) або перед
+1. **№29** планове оновлення starter'а — не раніше ~середини січня 2027 (starter перевірено 16.11) або перед
    замовленням, якщо давно не оновлювали.
-3. **№24** `README.md` — останнім, коли все інше готове.
+2. **№24** `README.md` — останнім, коли все інше готове.
 
 ## Відкладене — коли проєкт попросить
 
@@ -164,7 +163,7 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
   сам робить дизайн у Claude Design ДО `/landing`). Ліміту секцій нема — їх фіксує погоджений макет.
 - Гіг Fiverr — у `packages.md` (Basic $80 / Standard $130 / Premium $250; змінювати лише там і через «ок»).
   Animations = standard у всіх пакетах (rich — лише на запит, custom). Privacy і 404 — у всіх пакетах,
-  thank-you — Standard+. Додаткова сторінка — №27.
+  thank-you — Standard+. Додаткова сторінка — рішення «СТОРІНКИ».
 - Відкрито: стандартний список Fiverr Requirements-питань (назва бізнесу, адреса, години, телефон, соцмережі,
   ціни / меню, головна дія) → у `packages.md`; відповіді йдуть у шапку `CLAUDE.md` і `content/site.ts`.
   Серед питань — «чи є мобільний / планшетний макет?»: тоді він іде як артборд (рішення «АРТБОРДИ»; з KIT-TODO v1, №23).
@@ -196,6 +195,18 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
   його fluid-значення — як є; не адаптивний → лише десктоп. Токени: якір на кожному артборді (3+ → відрізки).
   Вище найширшого артборду нічого не росте; перевірку на 3840 свідомо не додано. Пастки референсів Claude Design:
   content-box (розміри — зі spec), немає базового line-height (`leading-[normal]`), читати лише template бандла.
+- СТОРІНКИ (№27, 2026-11-24): додаткова сторінка (Premium / extra «Additional page») = рядок `Pages:` у шапці
+  CLAUDE.md + свій блок `### Page /<slug>` з таблицею + папка `design/<slug>/` (артборди `design/<slug>/<W>/`, лінія B —
+  свій `reference.html` / `reference.orig.html`) + `app/<slug>/page.tsx`; скрипти — `--route <slug>` (spec-from-html пише
+  поруч із референсом); без `--route` усе як для однієї сторінки. Slug — латиниця kebab-case, не лише цифри; `privacy`,
+  `thank-you`, `api` зарезервовані. id секцій унікальні на весь сайт; шапка/футер спільні (`app/layout.tsx`, з макета
+  головної), у макеті відрізняються → стоп і питати. Артборди в кожної сторінки свої; токени й брейкпоінти спільні
+  (інше значення / інші `@media` → питати); клас `mt-section-*` повторно лише коли збігається на всіх ширинах сторінки.
+  Навігація: `/#id` на секції головної, `next/link` між сторінками, `aria-current`. Лінія A — той самий Figma-файл (та сама
+  або інша Figma-сторінка; інший файл → питати); лінія B — окремий HTML-експорт на сторінку, головна вимірюється першою.
+  SEO: canonical / `openGraph.url` лише в сторінках через `lib/metadata.ts` → `pageMetadata()` (не в layout — інакше
+  успадковується всіма); sitemap — усі сторінки + `/privacy`, `/thank-you` — noindex; FAQPage — на сторінці з FAQ.
+  Перевірено скрипти на тестовому сайті з двох сторінок; справжня перевірка — на першому замовленні з додатковою сторінкою.
 - Анімації: `/animate` ОБОВ'ЯЗКОВИЙ у qa (після visual-qa, не під час верстки); done перевіряє анімації.
   Hero-інтро (анімація першого екрана) виключено з rich — лише як виняток із записом у Decisions.
 
