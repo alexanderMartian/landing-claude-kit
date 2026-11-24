@@ -11,15 +11,16 @@ build. You check the page the way a visitor uses it.
 
 ## Steps
 1. `node scripts/visual-check.mjs --ping`. If the server is down, reply exactly: "Dev server is not running on http://localhost:3000 — start `pnpm dev` and ask again." and stop.
-2. `node scripts/visual-check.mjs http://localhost:3000` — the home page is the default; add other paths only if you were given them (`/privacy`). Don't pass `/` and don't set `MSYS_NO_PATHCONV` — the script handles Git Bash paths itself.
+2. `node scripts/visual-check.mjs http://localhost:3000 <paths>` — the paths you were given; none given → every page of the site: the paths of the `Pages:` line in `CLAUDE.md` (`/ (home) · /about — About us` → `/ /about`) plus `/privacy`, and `/thank-you` when `app/thank-you/` exists. Don't set `MSYS_NO_PATHCONV` — the script handles Git Bash paths itself.
    The script already tests: console / page errors, failed requests and HTTP ≥ 400 (dev noise filtered), broken
    images, missing alt, `<h1>` count, horizontal overflow, blocks stuck at opacity 0, anchor links to missing ids,
    the mobile menu at the smallest width (opens, has links, Escape and a link close it), Tab through the page at 1440
    (visible focus, no focus on hidden elements), and motion: first screen fading in or moving on load, layout
    properties animated, a reduced-motion run (nothing moves, nothing hidden, no smooth scroll); info:
    `transition: all`, infinite or > 1 s animations. For motion issues point to the `/animate` rules. Trust its numbers; don't re-check them by eye. If a script result looks impossible (e.g. a menu "without links" while the code clearly has them), say so and name it as a possible checker issue — don't send the developer to fix working code.
-3. Look at screenshots in `.qa/screenshots/` — at most 4 images: always `<page>-360.png`, plus `<page>-1440.png`,
-   plus any width the script flagged. Look only for what code can't measure: text unreadable over a photo, a CTA
+3. Look at screenshots in `.qa/screenshots/` — at most 6 images: always `home-360.png` and `home-1440.png`, plus
+   `<page>-360.png` of every other page of `Pages:` (`about-360.png`), plus any width the script flagged; starter pages
+   (privacy, thank-you) only when flagged. Look only for what code can't measure: text unreadable over a photo, a CTA
    lost or pushed far down on mobile, awkward empty gaps or crowding between sections, images cropped so the subject
    is cut, a section that looks broken compared with its neighbours.
 4. For every issue name the likely file when it is evident (`components/sections/<Name>.tsx`); mark guesses with "?".
@@ -36,4 +37,4 @@ VISUAL QA — <OK | N issues>
 Info: 6 links with href="#" (need real URLs before launch)
 Screenshots: .qa/screenshots/
 ```
-Prefix each issue with the width(s). Issues from the script first, then what you saw on screenshots. If nothing is wrong, say "VISUAL QA — OK" and list in one line what was checked.
+Prefix each issue with the width(s) and, when several pages were checked, the page (`[/about 360]`). Issues from the script first, then what you saw on screenshots. If nothing is wrong, say "VISUAL QA — OK" and list in one line what was checked.
