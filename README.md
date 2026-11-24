@@ -108,7 +108,8 @@ explain commands, no new packages without asking…). Claude Code reads them fro
 Copy-Item D:\ClaudeSettings\landing-claude-kit-2\global\CLAUDE.md $HOME\.claude\CLAUDE.md
 ```
 
-It does not update by itself: after a `git pull` that changed `global/CLAUDE.md`, copy it again.
+It does not update by itself: after a `git pull` that changed `global/CLAUDE.md`, copy it again (if you added your
+own lines to that file, merge them instead of overwriting).
 
 **Node on Windows — two of them.** Claude Code's own shell is Git Bash with its own PATH, so it may run a different
 Node than PowerShell (for example one from nvm inside Git Bash). After you update Node, check both: `node -v` in
@@ -128,9 +129,17 @@ Rules:
 - The versions must match. New version in `figma/mcp.json` → the plugin from the same release, imported again.
 - Figma Desktop only (not the browser). Work on a copy of the client's file in your drafts (free plan).
 - The kit only reads the design: every Figma tool that changes the file is forbidden in `.claude/settings.json`.
-- Every Figma session: open the file in Figma Desktop → run the plugin → then start Claude Code.
+- Every Figma session: open the file in Figma Desktop → run the plugin and keep it open → Esc, so nothing is
+  selected → then start Claude Code.
 - Done with Figma in a project: `Rename-Item .mcp.json .mcp.json.off` — the server no longer starts there.
   Need it again: `Rename-Item .mcp.json.off .mcp.json` and restart Claude Code.
+
+**First run in a project.** Claude Code asks whether to allow the server from `.mcp.json` — answer yes. Check with
+`/mcp` → `figma-bridge` connected. The very first start may time out while `npx` downloads the package:
+`/mcp` → `figma-bridge` → Reconnect.
+
+**Safety.** The server listens on your computer only (`127.0.0.1`) — never set `FIGMA_BRIDGE_HOST`. If Windows
+Firewall asks about Node.js, press Cancel: no network access is needed.
 
 ## A new order, start to finish
 
@@ -337,6 +346,8 @@ Any phase, even after handover → `/redesign`. Never re-pull sections by hand.
 
 ## Working with Claude in a project
 
+- **Every session:** Warp tab 1 — `pnpm dev` (keep it open); tab 2 — `git status` (should be clean) → `claude` →
+  line A: `/mcp` (`figma-bridge` connected) → `/landing`.
 - **Servers are yours.** Claude never starts or stops `pnpm dev` / `pnpm prod` — it asks you. Keep `pnpm dev`
   running in a Warp tab while you build.
 - **Your yes first:** for a new package, for every commit (Claude shows the file list), for every agent.
@@ -348,6 +359,21 @@ Any phase, even after handover → `/redesign`. Never re-pull sections by hand.
   `content/site.ts`; the done checklist won't pass while one is left. Testimonials, stats, logos and awards are
   never invented.
 - **Commands.** The ones Claude gives you are PowerShell (for Warp); its own shell is Git Bash.
+- **A long task text** pasted into Claude Code in Warp can get cut. Put it in `.qa/prompts/<name>.md` (gitignored)
+  and write one line: "Read .qa/prompts/<name>.md and do it".
+- **Save your Pro limits:** your session's model — Opus at medium effort for everyday work (sections, fixes), high
+  effort only for hard architecture decisions. Skills run on it; agents run on their own cheaper model
+  ([Agents](#agents)). When you only need a report, run the script yourself — `pnpm qa:visual`, `pnpm qa:lh` cost
+  no tokens; `/clear` between tasks; `/usage` shows what used the limit.
+- **Your own Chrome** (optional): `$env:CHROME_PATH="C:\Program Files\Google\Chrome\Application\chrome.exe"` —
+  the scripts use it instead of Playwright's Chromium.
+
+### Known quirks
+
+- Hydration warnings about unknown attributes on `<body>` (e.g. `cz-shortcut-listen`) come from browser extensions
+  (ColorZilla…), not from the code.
+- Lighthouse on your computer doesn't measure INP (the reaction to clicks) — check it in PageSpeed Insights after
+  launch.
 
 ## Changing the kit
 
