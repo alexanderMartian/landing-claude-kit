@@ -648,3 +648,42 @@ animate (`--page` з `--base 3001`), code-reviewer (`design/**/*.png`), пере
 (`git pull` перед роботою, `git push` після власних правок); копія в `landing-starter`. Блок «Every time you sync»
 починається з `git pull` у копії kit'а на диску: скрипт копіює з цієї папки, тож стара копія відкотила б starter до
 старого kit'а (раніше про це був лише абзац у розділі «In a Claude chat session»). Решта файлу без змін.
+
+## 2026-11-24 — картка №24: `README.md` — повний посібник v2 (закрито)
+
+**Примітка картки до закриття (дослівно з черги):** пишеться В КІНЦІ, коли всі інструменти працюють · 2026-11-17:
+ПОЧАТО — README.md у корені kit'а з розділом «How it works» (прості англ. слова: GitHub — головне місце; новий чат;
+ПК + git pull; starter оновлює Claude; нове замовлення; одне правило) і таблицею «що де». Повний посібник (скіли,
+агенти, процес замовлення) — наприкінці збірки; має посилатися на `tools/README.md`, не дублювати. Включити розділ
+про Figma MCP Bridge (сервер + плагін, див. «Нотатки → Figma MCP Bridge»). З KIT-TODO v1 (№23): Windows — Bash у
+Claude Code = Git Bash зі своїм PATH (nvm-sh), після оновлення Node перевірити `node -v` і всередині Claude; дизайн —
+HTML-файл (Claude Design) → html-import + design-compare, не figma-import · З №27: описати багатосторінковість
+(`Pages:`, `design/<slug>/`, `--route`, один Figma-файл / HTML на сторінку).
+
+**Як писали.** План із 14 розділів погоджено в чаті; кожен розділ — чернетка в чаті → «ок» → під-картка з власним
+комітом (рішення Олександра в цій сесії: щоб робота не загубилась, як №27). Джерела — сам kit (скіли, агенти,
+скрипти, `tools/README.md`, шаблон `project/CLAUDE.md`, `packages.md`) і для фактів setup — клон landing-starter
+лише на читання (`.node-version` 24, `engines` Node ≥ 22.19, Playwright і Lighthouse у devDependencies).
+- 24a `ef2961a` Intro + зміст; How it works: стартове повідомлення — у `BUILD.md`; starter оновлює PR kit-sync
+  (було «Claude updates it»); What is where: + `.github/`, `docs/`, таблиця вмісту `project/`.
+- 24b `fabc16a` One-time setup: інструменти, Chromium для Playwright, `global/CLAUDE.md` → `$HOME\.claude\CLAUDE.md`
+  (Олександр перевірив `Test-Path` = True), два Node на Windows, Figma MCP Bridge.
+- 24c `85abab7` A new order: до Claude (дизайн, організація клієнта + Use this template, clone, дизайн у проєкт),
+  таблиця п'яти фаз, деплой паралельно, де живе стан.
+- 24d `ab2e4d0` Packages and feature switches (таблиця шести перемикачів; склад і ціни — лише `packages.md`).
+- 24e `ac474a0` Two design lines; порада з KIT-TODO v1 №88 сформульована як маршрут: HTML-файл → лінія B.
+- 24f `90ffa97` Building sections: 8 кроків import-скіла, артборди, кілька сторінок, папка `design/`.
+- 24g `3ed9808` Skills + Agents (з моделями агентів: visual-qa / code-reviewer — Sonnet, landing-auditor — Haiku).
+- 24h `b90de36` Scripts · 24i `319f023` When the client changes the design · 24j `50378ca` Working with Claude ·
+  24k `1b1d66c` Changing the kit.
+- 24l `1d16c4f` Звірка з README v1 (`D:\ClaudeSettings\landing-claude-kit\README.md`, прочитано один раз лише на
+  читання, як чеклист): перенесено перший запуск Bridge (дозвіл сервера, `/mcp`, Reconnect при таймауті npx), безпека
+  (`127.0.0.1`, без `FIGMA_BRIDGE_HOST`, Firewall → Cancel), Esc у Figma, злиття `global/CLAUDE.md` замість
+  перезапису, порядок кожної сесії, довгі задачі через `.qa/prompts/<name>.md`, ліміти Pro (сесія — Opus, medium;
+  high — для складної архітектури; агенти — на своїх моделях; скрипти без Claude), `CHROME_PATH` (підтримують усі 6
+  скриптів), Known quirks (гідратація від розширень, INP у лабораторії не міряється). Не перенесено як застаріле:
+  ручне копіювання `project\`, `pnpm add`, скрипти `package.json`, `.gitignore`, create-next-app з нуля,
+  `@vercel/analytics` / Vercel Speed Insights, `claude.cmd mcp add` для проєктів не зі starter'а.
+
+**Знайдено по дорозі:** №38 (`tools/README.md`: оригінал kit'а — GitHub; pull kit'а перед ручною синхронізацією) —
+закрито; №39 (README starter'а застарів: `NEXT_PUBLIC_ENV` у Cloudflare, ліміт 3 MB, Owner, ручне оновлення) — у черзі.
