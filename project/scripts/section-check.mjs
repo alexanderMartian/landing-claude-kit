@@ -309,16 +309,18 @@ function sameFamily(act, exp) {
 
 // Figma "Vertical trim: Cap height to baseline" makes a text box shorter than lines × lineHeight:
 // trimmed height = (lines − 1) × lineHeight + cap height (≈ 0.62–0.78 × fontSize, font-dependent).
-// Bridge doesn't export it, so recognise it by the numbers.
+// Bridge doesn't export it, so recognise it by the numbers. Padding (buttons, badges) is outside the text: lines are
+// counted without it and added back to both bounds.
 function trimHint(got, want) {
   const lh = Number(got.lineHeight), fs = Number(got.fontSize);
   if (!got.isText || !(lh > 0) || !(fs > 0) || got.trimmed || want >= got.h) return "";
-  const lines = Math.max(1, Math.round(got.h / lh));
-  const lo = (lines - 1) * lh + 0.62 * fs - 2;
-  const hi = (lines - 1) * lh + 0.78 * fs + 2;
+  const pad = (Number(got.paddingTop) || 0) + (Number(got.paddingBottom) || 0);
+  const lines = Math.max(1, Math.round((got.h - pad) / lh));
+  const lo = (lines - 1) * lh + 0.62 * fs - 2 + pad;
+  const hi = (lines - 1) * lh + 0.78 * fs + 2 + pad;
   if (want >= lo && want <= hi)
     return ` → looks like Figma Vertical trim (cap height to baseline): add [text-box:trim-both_cap_alphabetic]; ask the user to confirm in Figma (Typography → Type settings → Vertical trim)`;
-  if (want > hi && want < lines * lh)
+  if (want > hi && want < lines * lh + pad)
     return ` → text box shorter than ${lines} × ${lh} but taller than trimmed text: maybe Vertical trim + fixed-height box, or wrapping differs — ask the user to check Vertical trim and resizing (Hug / Fixed) in Figma`;
   return "";
 }
