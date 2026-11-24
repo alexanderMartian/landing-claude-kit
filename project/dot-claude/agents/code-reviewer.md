@@ -69,6 +69,12 @@ Allowed commands: `git status`, `git diff`, `git log`, `git ls-files`, `git bran
     reality (`LocalBusiness`/subtype for a real client, `WebSite` only for portfolio — invented address/phone =
     CRITICAL; `aggregateRating`/`Review` markup from the site's own testimonials = CRITICAL). With `SEO: hygiene`,
     missing full-SEO items are not findings.
+  - Pages (`Pages:` in `CLAUDE.md`): `SEO: full` → no `alternates` / `openGraph.url` in `app/layout.tsx` (inherited by
+    every page — a canonical `/` there makes `/about` and `/privacy` copies of the home page); `app/page.tsx`, every
+    `app/<slug>/page.tsx` and `app/privacy/page.tsx` build `metadata` with `pageMetadata()` from `lib/metadata.ts`, never
+    a hand-written `openGraph` (Next.js replaces it whole — siteName / locale lost); the sitemap lists every page and
+    `/privacy`, never `/thank-you`; FAQPage JSON-LD only in the page that shows the FAQ. Every package: each extra page
+    has its own title + description; `app/thank-you/page.tsx` is noindex.
 
 **Server / client boundary & security**
 - No secrets in client code or `NEXT_PUBLIC_*`; `.env*` not tracked (`git ls-files | grep -i env` → only
@@ -125,7 +131,7 @@ Allowed commands: `git status`, `git diff`, `git log`, `git ls-files`, `git bran
 - Nothing auto-plays longer than 5 s without a pause; no layout shift on load.
 
 **Repo & launch readiness**
-- `design/*.png` and `.qa/` not tracked; no large binaries (`git ls-files` + sizes; images > 500 KB in `public/`).
+- `design/**/*.png` (every page and artboard folder) and `.qa/` not tracked; no large binaries (`git ls-files` + sizes; images > 500 KB in `public/`).
 - Node version pinned for Cloudflare: `.node-version` in the repo root (the build image reads it, not `engines`), and it
   satisfies `engines.node` in `package.json`; `packageManager` pins an exact pnpm 10 version (the image defaults to pnpm 9).
 - Live/test: `next.config.ts` still has the `env` block (live only on Cloudflare + `main` + `PRODUCTION_URL`), and nothing
