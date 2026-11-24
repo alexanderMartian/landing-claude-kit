@@ -10,7 +10,9 @@
 //
 // Every width (360 412 768 1024 1440 1920): console errors, next/image warnings, page errors, failed requests / HTTP ≥ 400 (dev-server noise
 // filtered), broken images, <img> without alt, number of <h1>, horizontal overflow, blocks stuck at opacity 0.
-// Once per page: in-page anchor links (#id) that point nowhere, href="#" placeholders (info), mobile menu
+// Once per page: in-page anchor links (#id, /#id on the home page) that point nowhere — on an extra page a home
+// section linked as #id gets the hint "/#id" —, links to other pages of the site (/about → the page answers, not 404;
+// /#services → that id exists there), href="#" placeholders (info), mobile menu
 // (360, dialog or aria-controls disclosure: open → links visible → Escape closes it and focus returns to the button →
 // link closes it), keyboard walk with Tab (1440: visible focus on
 // every stop, no focus on hidden elements).
@@ -424,6 +426,39 @@ async function checkKeyboard(page) {
   return { stops, issues };
 }
 
+// ---------- links between the pages of the site ----------
+// Each linked page is fetched once per run (status + the ids in its server HTML — sections are Server Components,
+// so their ids are in the HTML). API routes and files (.pdf, images…) are not pages and are skipped.
+const pageCache = new Map();
+async function sitePage(p) {
+  if (!pageCache.has(p)) {
+    pageCache.set(p, (async () => {
+      try {
+        const res = await fetch(new URL(p, base), { signal: AbortSignal.timeout(15000) });
+        const html = res.ok ? await res.text() : "";
+        return { status: res.status, ids: new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])) };
+      } catch {
+        return { status: 0, ids: new Set() };
+      }
+    })());
+  }
+  return pageCache.get(p);
+}
+async function checkPageLinks(links) {
+  const missingPages = [], missingIds = [];
+  for (const link of links) {
+    const [p, hash = ""] = link.split("#");
+    if (/^\/(api|_next)\//.test(p) || /\.[a-z0-9]{2,5}$/i.test(p)) continue;
+    const got = await sitePage(p);
+    if (got.status >= 400 || got.status === 0) missingPages.push(`${p} (${got.status || "no answer"})`);
+    else if (hash && !got.ids.has(decodeURIComponent(hash))) missingIds.push(`${link} — no id "${decodeURIComponent(hash)}" on ${p}`);
+  }
+  const out = [];
+  if (missingPages.length) out.push(`links to missing pages: ${[...new Set(missingPages)].join(", ")}`);
+  if (missingIds.length) out.push(`links to missing sections on other pages: ${missingIds.join(" | ")}`);
+  return out;
+}
+
 for (const path of paths) {
   const slug = path === "/" ? "home" : path.replace(/^\/+|\/+$/g, "").replace(/[^\w-]+/g, "-");
   let anchorsDone = false;
@@ -498,10 +533,24 @@ for (const path of paths) {
         return s.transitionProperty.split(",").some((p) => p.trim() === "all") && s.transitionDuration.split(",").some((d) => parseFloat(d) > 0);
       });
       const anchors = [...document.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute("href"));
-      const deadAnchors = [...new Set(anchors.filter((h) => h.length > 1 && !document.getElementById(decodeURIComponent(h.slice(1)))))];
+      // Links to this same page written with a path (/#services on the home page) are anchors too.
+      const samePage = [...document.querySelectorAll("a[href]")]
+        .map((a) => a.getAttribute("href"))
+        .filter((h) => !h.startsWith("#"))
+        .map((h) => { try { return new URL(h, location.href); } catch { return null; } })
+        .filter((u) => u && u.origin === location.origin && u.pathname === location.pathname && u.hash.length > 1)
+        .map((u) => u.hash);
+      const deadAnchors = [...new Set([...anchors, ...samePage].filter((h) => h.length > 1 && !document.getElementById(decodeURIComponent(h.slice(1)))))];
       const placeholders = anchors.filter((h) => h === "#").length;
+      // Links to other pages of this site (/about, /#services from /about) — checked from Node after this.
+      const pageLinks = [...new Set(
+        [...document.querySelectorAll("a[href]")]
+          .map((a) => { try { return new URL(a.getAttribute("href"), location.href); } catch { return null; } })
+          .filter((u) => u && u.origin === location.origin && u.pathname !== location.pathname)
+          .map((u) => u.pathname + u.hash)
+      )];
       return {
-        overflowX, offenders: offenders.map(window.__label), broken, noAlt, h1, deadAnchors, placeholders,
+        overflowX, offenders: offenders.map(window.__label), broken, noAlt, h1, deadAnchors, placeholders, pageLinks,
         oversized: [...new Set(oversized)],
         transitionAll: { count: transitionAll.length, some: transitionAll.slice(0, 3).map(window.__label) },
       };
@@ -517,7 +566,15 @@ for (const path of paths) {
     if (mo.first.length) problems.push(`motion: first screen animates on load (delays LCP — never animate the first screen): ${mo.first.slice(0, 3).join(" | ")}${mo.first.length > 3 ? ` … +${mo.first.length - 3}` : ""}`);
     if (mo.layout.length) problems.push(`motion: animates layout properties (use transform/opacity): ${mo.layout.slice(0, 3).join(" | ")}`);
     if (!anchorsDone) {
-      if (r.deadAnchors.length) problems.push(`anchor links to missing ids: ${r.deadAnchors.join(", ")}`);
+      if (r.deadAnchors.length) {
+        // On an extra page the usual slip is a home-page anchor written as #id — it must be /#id.
+        const homeIds = path !== "/" ? (await sitePage("/")).ids : new Set();
+        const onHome = r.deadAnchors.filter((h) => homeIds.has(decodeURIComponent(h.slice(1))));
+        const elsewhere = r.deadAnchors.filter((h) => !onHome.includes(h));
+        if (elsewhere.length) problems.push(`anchor links to missing ids: ${elsewhere.join(", ")}`);
+        if (onHome.length) problems.push(`anchor links to home-page sections written as #id (missing on this page): ${onHome.join(", ")} — link them as ${onHome.map((h) => `/${h}`).join(", ")}`);
+      }
+      problems.push(...(await checkPageLinks(r.pageLinks)));
       if (r.placeholders) info.push(`${r.placeholders} link(s) with href="#" (placeholders — real URLs before launch)`);
       if (r.transitionAll.count) info.push(`motion: ${r.transitionAll.count} element(s) with transition: all — name the properties: ${r.transitionAll.some.join(" | ")}`);
       if (mo.infinite.length) info.push(`motion: infinite animation (WCAG 2.2.2 — longer than 5 s needs a pause control): ${mo.infinite.slice(0, 3).join(" | ")}`);
