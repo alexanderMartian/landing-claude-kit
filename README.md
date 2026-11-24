@@ -214,5 +214,62 @@ Line B rules worth knowing: the reference is changed **only** by adding `id` / `
 untouched copy stays in `design/reference.orig.html`); images it loads from the web go to
 `public/images/<section-id>/` and their licence is noted in the report.
 
+## Building sections
+
+One section per run, one section per session: `/landing` (or `/figma-import <id>` / `/html-import <id>`) → the
+section is built, checked and committed → `/clear` → the next one. The import skill always goes in the same order:
+
+| Step | What happens | You |
+|---|---|---|
+| 1. Map the page (first run on a page) | finds the sections (line A: frames and artboards in Figma; line B: annotates the reference, `--probe`), fills the section table in `CLAUDE.md` and `design/page.json` | confirm the artboards / widths |
+| 2. Tokens (first section) | colors, fonts, type scale, spacing → `app/globals.css`; `Tokens: ✅` | — |
+| 3. Pull the section | spec + reference image for every artboard, texts → `content/site.ts`, images → `public/images/<id>/` | — |
+| 4. Responsive plan — **stop** | a table: every block of the section and how it looks at 360 / 412 / 768 / 1280 / 1920 | OK or correct it — no code before that |
+| 5. Build | `components/sections/<Name>.tsx`, mobile-first, all widths in one pass | — |
+| 6. Check the design widths | `section-check.mjs` against the spec and the image at every artboard width; up to 3 rounds of fixes | — |
+| 7. Check all widths and the page | layout rules at 360–2560, then `--page`: every section at its design position, no overlaps | — |
+| 8. Finish | lint + typecheck, ✅ in the table, the commit with its file list | say yes to the commit |
+
+A section is ✅ only when the spec matches at every artboard width, the layout rules pass at 360–2560, lint and
+typecheck pass, and it is committed. When something still differs after 3 rounds, the skill stops and says what
+and why (a missing font, longer copy, an image crop).
+
+### Mobile and tablet designs (artboards)
+
+An artboard is one design width. The widest is the primary one and lives in `design/`; every other one in
+`design/<W>/` (`design/375/`…) with the same files. Line A: frames of the same page in Figma (`figma-import` finds
+and groups them, asks only when unsure). Line B: extra widths of an adaptive reference. Every artboard width is
+checked by numbers, the widths between them by the layout rules. No mobile design → the mobile layout follows the
+breakpoints and responsive patterns in `_shared/references/`.
+
+### Several pages
+
+An extra page (Premium, or the "Additional page" extra) is named at intake and listed in `Pages:`
+(`/ (home) · /about — About us`). Pages are built one after another, the home page first.
+
+- **Design:** line A — a frame in the same Figma file (the same or another Figma page; another file → Claude stops
+  and asks); line B — its own HTML export, `design/<slug>/reference.html`.
+- **Files:** `design/<slug>/` (its artboards in `design/<slug>/<W>/`), the code in `app/<slug>/page.tsx`, its own
+  table in `CLAUDE.md` (`### Page /<slug>`).
+- **Scripts** take `--route <slug>`; without it they work on the home page.
+- **Header and footer** are shared (`app/layout.tsx`) and come from the home design. Section ids are unique across
+  the site (`about-hero`, never a second `hero`).
+- **The slug:** lowercase Latin kebab-case, not only digits; `privacy`, `thank-you` and `api` are taken.
+
+### The `design/` folder
+
+```
+design/
+├── page.json            home page: section positions and gaps (primary artboard)
+├── hero.spec.json       the numbers of one section
+├── hero.png             its image (gitignored)
+├── reference.html       line B only — the annotated reference
+├── reference.orig.html  line B only — the untouched backup
+├── 375/                 an extra artboard: the same page.json / *.spec.json / *.png
+└── about/               the extra page /about: the same files, its artboards in about/375/
+```
+
+`design/` is for building only — remove it before you hand the repo to the client.
+
 Repos: [landing-claude-kit](https://github.com/alexanderMartian/landing-claude-kit) ·
 [landing-starter](https://github.com/alexanderMartian/landing-starter)
