@@ -174,5 +174,24 @@ Only the launch waits for `Phase: done`. The `Deploy:` line in the header shows 
 **Where the state lives.** Only in the project's `CLAUDE.md`: the `Project status` header (switches, phase,
 section table, `Deploy:`) and `## Decisions`. A new session in an order needs no start message — just `/landing`.
 
+## Packages and feature switches
+
+`Package:` in the header is only the name of the deal: `Basic | Standard | Premium | custom | portfolio`. Skills and
+agents never read it — they read six **feature switches**, which intake fills from the package defaults:
+
+| Switch | Values | What it changes | Read by |
+|---|---|---|---|
+| `SEO:` | `hygiene` · `full` | hygiene: title, description, favicon, `lang`, test builds hidden from Google; full: + social preview, sitemap, canonical, JSON-LD, keyword phrases, Search Console | `/seo-setup`, `landing-auditor`, `code-reviewer` |
+| `Animations:` | `standard` · `rich` | standard: scroll reveals and hover effects (every package); rich: extra effects, only on request | `/animate` |
+| `Newsletter:` | `brevo` · `other: …` · `no` | signup form + welcome email | scaffold, `/analytics`, done checklist |
+| `Analytics:` | `umami` · `ga4` · `no` | umami (default): no cookies, no banner; ga4: only when the client asks, always with a cookie banner | `/analytics`, `code-reviewer`, done checklist |
+| `CMS:` | `no` · `sanity` | Sanity is not implemented in this kit version | done checklist |
+| `Support:` | `no` · `30 days` | a support window after launch | done checklist |
+
+- `custom` (or a package not in the list) → intake asks every switch separately.
+- `portfolio` → the only time `Package:` matters: JSON-LD stays `WebSite` (not a local business).
+- What each package includes, prices, delivery times, default switches and extras live **only** in
+  [`packages.md`](project/dot-claude/skills/landing/references/packages.md). The gig changed → edit that file.
+
 Repos: [landing-claude-kit](https://github.com/alexanderMartian/landing-claude-kit) ·
 [landing-starter](https://github.com/alexanderMartian/landing-starter)
