@@ -1,6 +1,6 @@
 ---
 name: figma-import
-description: Builds one landing section at a time from Figma artboards (a desktop frame plus optional mobile / tablet frames) through the Figma MCP Bridge — finds and groups the artboards, maps the page (sections + spacing per artboard), pulls the section once per artboard (spec + reference image + assets), plans responsive behaviour from the artboards and patterns, codes it mobile-first for 360–2560 px, verifies every artboard width by numbers and pixel diff, other widths by layout rules and the whole page by section positions, then commits; also re-pulls a changed section for /redesign. Use when the user runs /figma-import, asks to build a section from Figma, or /landing routes to the build phase.
+description: Builds one landing section at a time from Figma artboards (a desktop frame plus optional mobile / tablet frames) through the Figma MCP Bridge — finds and groups the artboards, maps the page (sections + spacing per artboard), pulls the section once per artboard (spec + reference image + assets), plans responsive behaviour from the artboards and patterns, codes it mobile-first for 360–2560 px, verifies every artboard width by numbers and pixel diff, other widths by layout rules and the whole page by section positions, then commits; also re-pulls a changed section for /redesign. Works page by page on a multi-page site (extra pages of `Pages:` in design/<slug>/, shared header and footer from the home page). Use when the user runs /figma-import, asks to build a section from Figma, or /landing routes to the build phase.
 ---
 
 # Figma import — one section per run
@@ -13,6 +13,14 @@ description: Builds one landing section at a time from Figma artboards (a deskto
 5. **Keep the Pro limit:** read at most ~5 images per section (budget below). Prefer text reports.
 6. **The spec and the tools describe the design, not our code.** Never change spec values, `scripts/` or `.claude/` to make a check pass. If a check looks wrong, report it — tool fixes go to the kit after review. Allowed spec edits: add a missing element from Figma; drop `h` of a content-driven block; fix a value that was copied wrong from Figma (say so in a `_note`). A top-level `"copyUpdated": true` set by /client-copy is sanctioned — never remove it (except a re-pull where the user chose the client's new texts — Re-pull → Copy), and never set it yourself.
 7. **Height comes from content.** No fixed heights on text, cards or sections (`references/figma-mapping.md` → Sizes). A height mismatch means typography or spacing is off — find which.
+
+## Pages (`Pages:` in `CLAUDE.md`)
+The section being built belongs to one page — the table it is in: the home table or a `### Page /<slug>` table.
+Everywhere below, `design/` means **that page's design folder**: `design/` for the home page, `design/<slug>/` for an
+extra page (its artboards `design/<slug>/<W>/`, its map `design/<slug>/page.json`); every `scripts/section-check.mjs`
+call for an extra page gets `--route <slug>`, and its sections are rendered in `app/<slug>/page.tsx` instead of
+`app/page.tsx`. Header and footer are shared — built once, from the home page (step 1.7). Section ids are unique
+across the whole site. All pages come from the one Figma file of `Figma file:`.
 
 ## Tools (MCP server `figma-bridge`, read-only)
 | Need | Tool |
@@ -33,24 +41,30 @@ Not exported by the Bridge — check the reference image or ask the user: text c
 - `CLAUDE.md` has `## Project status`.
 - Claude Code runs from the project root (Bridge writes files relative to that folder). In Bash use relative paths (`scripts/…`, `design/…`).
 
-## 1. Map the page (only when the status table has no node ids or `design/page.json` is missing)
+## 1. Map the page (only when this page's table has no node ids or its `design/page.json` is missing)
 1. **Find the artboards.** `get_design_context` with `depth: 2`. It reads the selection if something is selected (`selectionCount > 0`) — ask the user to press Esc in Figma and call again. List every top-level frame of the page with its size and number of child frames, and classify it:
    - **page-like**: width 320–2560 and (≥ 2 child frames, or height ≥ width) — a candidate artboard;
    - **not page-like** (a component, a card, a strip, a style board) — show it, propose to ignore;
-   - **close widths**: two page-like frames whose widths differ by < 10 % (1920 / 1900, 1440 / 1366) — two versions of one width or two artboards? Ask.
+   - **another page of the site**: a page-like frame whose name points to another page of `Pages:` ("About — Desktop") or whose sections are mostly different from this page's — it belongs to that page and is mapped when that page's turn comes; only listed now. A site with no extra pages in `Pages:` → ask whether the client meant one (`/landing` intake adds it);
+   - **close widths**: two page-like frames whose widths differ by < 10 % (1920 / 1900, 1440 / 1366) — two versions of one width, two artboards, or two pages of the site? Ask.
    The widest confirmed artboard is the **primary** (→ `design/`); every other one is an **extra artboard** (→ `design/<W>/`, `<W>` = its width, e.g. `design/375/`).
    **One page-like frame and nothing doubtful → no question**, go on. Otherwise ask in one message, then wait:
    ```
-   Frame              Size         Sections  Role
-   Desktop            1920×6200    8         primary → design/
-   Mobile             375×9400     8         extra → design/375/
-   Desktop alt        1900×6150    8         ? close to 1920 — another version or ignore?
-   Card               360×200      0         ignore? (not a page)
+   Frame              Size         Sections  Page      Role
+   Desktop            1920×6200    8         / (home)  primary → design/
+   Mobile             375×9400     8         / (home)  extra → design/375/
+   About — Desktop    1920×3100    5         /about    later → design/about/
+   Desktop alt        1900×6150    8         ?         close to 1920 — another version, or another page?
+   Card               360×200      0         —         ignore? (not a page)
    ```
-   Artboards live on the current Figma page only. If the user says a mobile / tablet version exists elsewhere, ask them to switch the page in Figma and write "далі", then call again and add its frames.
+   Each page of the site has its own primary (its widest frame) and its own extra artboards — an extra page may have
+   a mobile frame or not (then its narrow widths come from the patterns), whatever the home page has.
+   Artboards are read from the current Figma page. If the user says a mobile / tablet version or this site page's
+   frames are on another Figma page of the same file, ask them to switch the page in Figma and write "далі", then
+   call again and add its frames. A design in another Figma file → stop and ask (copy the frames into this file).
 2. **Sections = direct children of each artboard that are frames.** If the children are mostly loose texts, rectangles, groups and images (a flat design), propose a split by y-ranges (name + y from–to) and ask the user to wrap each range into a frame in their copy: select the layers → `Ctrl + Alt + G` → rename. Then call again. Same for every artboard.
 3. **Match the sections of each extra artboard to the primary's** — by layer name, then by order. The same section on every artboard keeps one `id` (one component, one `<section id>`). Anything that doesn't match 1:1 → ask: merged / split on that artboard, a section only that artboard has (its own `id`), a section that artboard doesn't have (`375: —` — checked there by layout rules only).
-4. Fill the status table: Section (clean name), `id` (kebab-case, unique — becomes `<section id>`), Figma node (`12:345`, extra artboards appended: `12:345 · 375: 20:15`), ⬜. Fill `Artboards:` in the header: `1920 2013:1 (primary) · 375 2100:1`.
+4. Fill the status table: Section (clean name), `id` (kebab-case, unique across the whole site — becomes `<section id>`; an id another page already uses gets the page prefix: `about-hero`), Figma node (`12:345`, extra artboards appended: `12:345 · 375: 20:15`), ⬜. Fill `Artboards:` in the header: `1920 2013:1 (primary) · 375 2100:1`. An extra page: add its block below the home table (format in the `CLAUDE.md` comment) — `### Page /<slug> — <name>`, its own `- Artboards:` line, its table.
 5. Write **`design/page.json`** — the page map of the primary artboard, from the section frames' bounds (y relative to the artboard) — and the same for every extra artboard in **`design/<W>/page.json`** (`"pageWidth": <W>`, its own y / height / gapBefore, the same ids; a section it doesn't have is left out):
 ```json
 {
@@ -65,6 +79,7 @@ Not exported by the Bridge — check the reference image or ask the user: text c
    - `gapBefore` = this `y` − (previous `y` + previous `height`), in design order. A frame that lies over another one (header over hero) gets `"overlay": true` and no gap.
    - A gap < 0 (frames overlap) or an odd value (1–7 px) → show it and ask; never guess.
 6. Show the table **with `gapBefore` per artboard** (`80 · 375: 48`) in one message and ask to confirm (merge / split / skip, layer names like "Frame 247"). Wait for the answer.
+7. **Shared header and footer (an extra page).** Compare its header / footer frames with the home page's (layer names, structure, `design/header.png` / `design/footer.png`). The same → they keep the home ids (`header`, `footer`), stay in this page's `page.json` (positions), get no table row and no spec here — they are checked on the home page. Different (another layout, colours, links) → stop and ask: a variant of the shared component (a prop, `app/layout.tsx` picks it by page) or this page's own section with its own id, row and spec.
 
 ## 2. Tokens and fonts (first section only; extend when new values appear)
 - `get_variable_defs` and `get_styles`. Many files have none — then collect tokens from the section values in step 3.
@@ -73,6 +88,7 @@ Not exported by the Bridge — check the reference image or ask the user: text c
 - **Section spacing:** one `@utility mt-section-<name>` per distinct `gapBefore` > 0 in `design/page.json` (fluid, `.claude/skills/_shared/references/breakpoints.md` → Spacing between sections); with extra artboards its anchors come from each `design/<W>/page.json`.
 - **Several font families:** never swap a family globally to fit one section. Add a separate token/utility for the extra family and use it only where Figma uses it. Tell the user when the design uses more than 2 families.
 - Set `Tokens: ✅` in the status.
+- **An extra page** shares the tokens of `app/globals.css`: compare its values with them, add only new ones (a colour, a size), never fork a token per page; its section spacing adds `mt-section-*` utilities only for `gapBefore` values the existing ones don't cover (anchors from its own `page.json` files).
 
 ## 3. Pull the section (once per artboard)
 Steps 1–3 below run for the primary artboard into `design/`, then for every extra artboard that has this section into `design/<W>/` (same file names). Extra-artboard rules:
@@ -132,7 +148,7 @@ Add one line for the spacing above the section (`mt-section-lg` = 80 px from `pa
 ## 5. Build — mobile-first, all widths in one pass
 Read `references/figma-mapping.md` and `.claude/skills/_shared/references/breakpoints.md` first.
 - `components/sections/<Name>.tsx`, Server Component, `<section id="<id>">`. `data-spec="<key>"` on every spec element. Client-only parts (menu, accordion, form) in small separate components.
-- Render it in `app/page.tsx` inside `<main>` in design order (Header/Footer may go to `app/layout.tsx`). Without this the checker can't find the section.
+- Render it in `app/page.tsx` inside `<main>` in design order (Header/Footer may go to `app/layout.tsx`; on a site with extra pages they go there). Without this the checker can't find the section. An extra page: `app/<slug>/page.tsx` — the first section creates it (a Server Component with `<main>` and `export const metadata = { title: "<page name>" }`; `/seo-setup` completes the metadata later). Links in the header / footer follow `CLAUDE.md` → Conventions → Several pages (`/#<id>`, `next/link`, `aria-current`).
 - **Spacing above the section** comes from `design/page.json`: `className="mt-section-*"` on the section in `app/page.tsx` (margin, not padding — the gap stays outside the section's background). The section component accepts `className` and merges it with `cn()`; never hard-code the gap inside a reusable component. `gapBefore: 0` → no class.
 - Base classes = 360 px, then `md:` `lg:` `xl:` `2xl:` `3xl:`. Design values land at `3xl` (1920) or are the max of a fluid token. With a phone artboard (≈ 360–430) the base classes carry its values; every other artboard's values land at its width (`breakpoints.md` → Several artboards).
 - Translate Figma structure, don't copy coordinates: auto layout → flex/grid + gap + padding; fixed text widths → `max-w-*`; content width from the token; full-bleed backgrounds.
@@ -155,20 +171,20 @@ Read `references/figma-mapping.md` and `.claude/skills/_shared/references/breakp
 3. Always look at `.qa/sections/<id>-360.png`; other widths only if they have issues. Check against the plan: hierarchy, spacing rhythm, CTA visible without hunting, nothing cramped.
 4. **The switch width.** If the section changes structure (columns, side-by-side blocks, the nav), also look at the screenshot of the width where its desktop structure starts — the breakpoint from your step 4 plan, usually `.qa/sections/<id>-1024.png` (`lg:`), or `-1280.png` for a block started at `xl:`. Sizes there are only part-way to the desktop ones, so this is where a block gets cramped while every rule still passes. Cramped → move the switch to the next breakpoint (`lg:` → `xl:`, `responsive-patterns.md` rule 5) or adjust the in-between size, and say so in the report. Skip it when the switch width is an artboard (its numbers are checked) or the section keeps one structure at every width.
 5. The full run re-checks every artboard — no artboard may regress.
-6. `node scripts/section-check.mjs --page` — every built section must start at its Figma y on every artboard (1920 and each `design/<W>/page.json`) and must not touch or overlap its neighbours at any width. The report names the first section where the difference appears; fix that one (its gap or the height of the section above), not the ones below.
+6. `node scripts/section-check.mjs --page` (an extra page: `--page --route <slug>`) — every built section must start at its Figma y on every artboard (1920 and each `design/<W>/page.json`) and must not touch or overlap its neighbours at any width. The report names the first section where the difference appears; fix that one (its gap or the height of the section above), not the ones below.
 
 ## 8. Finish
 - `pnpm lint`, then `pnpm typecheck`; fix until both pass.
-- **Shared changes:** if this run changed `app/globals.css`, `app/layout.tsx` or a component used by other sections, re-run `section-check` for every ✅ section that uses it, and `--page`.
+- **Shared changes:** if this run changed `app/globals.css`, `app/layout.tsx` or a component used by other sections, re-run `section-check` for every ✅ section that uses it, and `--page` — on every page that has built sections (`--route <slug>` for extra pages).
 - Status table: section → ✅; Notes = spec + texts count, pixel diff with what the red zones are, known differences, placeholders.
-- **Commit = everything this section touched.** Run `git status`: every file this run changed or created must be in the list (component, `content/site.ts`, `app/page.tsx` / `app/layout.tsx` for fonts or placement, `app/globals.css`, `design/<id>.spec.json`, `design/page.json`, `design/<W>/<id>.spec.json` + `design/<W>/page.json` for every extra artboard, `public/images/<id>/`, `CLAUDE.md`). Ignored files (`design/*.png`, `.qa/`) stay out — never `git add -f`. (Coffea: a Testimonials commit missed the font in `layout.tsx` and the data in `site.ts` — it didn't build on its own.)
+- **Commit = everything this section touched.** Run `git status`: every file this run changed or created must be in the list (component, `content/site.ts`, `app/page.tsx` or `app/<slug>/page.tsx` / `app/layout.tsx` for fonts or placement, `app/globals.css`, `design/<id>.spec.json`, `design/page.json`, `design/<W>/<id>.spec.json` + `design/<W>/page.json` for every extra artboard — under `design/<slug>/` for an extra page —, `public/images/<id>/`, `CLAUDE.md`). Ignored files (`design/*.png`, `.qa/`) stay out — never `git add -f`. (Coffea: a Testimonials commit missed the font in `layout.tsx` and the data in `site.ts` — it didn't build on its own.)
 - Propose the commit (`feat(<id>): build section from Figma`) with the file list. Commit only after the user says yes. After the commit `git status` must show nothing from this section.
 
 ## Re-pull (a built section whose design changed)
 Runs for a row whose Notes say `re-pull (change N)` — set by `/redesign`, which decides what to re-pull. Asked to
 re-pull directly → suggest `/redesign` (it logs the change and counts the revision).
 1. **Step 3 again**, for every artboard that has the section (node ids from the table):
-   - Reference image: `/redesign` left the new screenshot in `.qa/redesign/<id>.png` (`.qa/redesign/<W>/<id>.png`)
+   - Reference image: `/redesign` left the new screenshot in `.qa/redesign/<id>.png` (`.qa/redesign/<W>/<id>.png`; an extra page: `.qa/redesign/<slug>/…`)
      → delete the old `design/<id>.png` and move the new one there. No new screenshot (step 2b skipped) → delete
      the old one, then `save_screenshots` as in step 3.
    - Assets: export only new or changed pictures; a picture the section no longer uses → delete its file in the
@@ -213,7 +229,7 @@ Next: /clear, then /figma-import <next section> (or /landing)
 ```
 
 ## Stop and ask when
-Bridge not reachable · font not on Google Fonts · flat design (no section frames) · section boundaries unclear · section frames overlap or a gap looks odd · a responsive choice hides or reorders content · frames close in width (< 10 %) or a frame that doesn't look like a page · an extra artboard's sections don't match the primary's 1:1 · a text differs between artboards · Vertical trim suspected (confirm in Figma) · a re-pull where the client changed the words of a section with `copyUpdated` · text glyphs really overflow their box in Figma (real design error: ask — exact visual match with a commented compensation, or honest spacing) · still mismatching after 3 iterations.
+Bridge not reachable · font not on Google Fonts · a frame that may be another page of the site · an extra page's header / footer differs from the home page's · a page's design in another Figma file · flat design (no section frames) · section boundaries unclear · section frames overlap or a gap looks odd · a responsive choice hides or reorders content · frames close in width (< 10 %) or a frame that doesn't look like a page · an extra artboard's sections don't match the primary's 1:1 · a text differs between artboards · Vertical trim suspected (confirm in Figma) · a re-pull where the client changed the words of a section with `copyUpdated` · text glyphs really overflow their box in Figma (real design error: ask — exact visual match with a commented compensation, or honest spacing) · still mismatching after 3 iterations.
 
 ## Don't
 - Don't call `get_node` on the whole page, and don't re-pull a section unless its row says `re-pull (change N)`.
