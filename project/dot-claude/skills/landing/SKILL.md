@@ -28,6 +28,10 @@ Ask everything in ONE message, numbered:
 7. Main CTA — the one action a visitor must take (e.g. "Book a table", "Order a call").
 8. GitHub repo of this project (created from the `landing-starter` template) — the link, or "not yet".
 9. Feature switches — see below.
+10. Extra pages built from the design (Premium includes one of the client's choice; each "Additional page" extra
+    adds one — `packages.md`): for each, its name and URL name (lowercase Latin kebab-case, e.g. `about`), and
+    where its design is — line A: its frame in the same Figma file (same Figma page or another one); line B: its
+    own HTML export. "None" is a fine answer. Privacy / 404 / thank-you are starter pages — never asked here.
 
 Hosting is not asked: it is always Cloudflare (the client's own account, built from the GitHub repo) —
 write `Hosting: cloudflare`.
@@ -67,6 +71,9 @@ missing) and set `Phase: scaffold`. Rules for the answers:
   that service's docs). Never block on it.
 - The section table is NOT filled here — sections are mapped by `figma-import` step 1 (line A) or
   `html-import` step 1 (line B).
+- `Pages:` = `/ (home)` plus ` · /<slug> — <name>` per extra page, in the order given. A URL name that is not
+  kebab-case, is only digits or is `privacy` / `thank-you` / `api` → propose a fixed one and ask. A design in
+  another Figma file → stop and ask (copy the frame into the main file in the user's drafts).
 
 ## Phase: scaffold
 
@@ -97,7 +104,8 @@ Then by `Design source:`
 - **claude-design** — `design/reference.html` exists (the specs are generated later, by `html-import`
   step 1: annotation → `--probe` → `spec-from-html.mjs`). If the reference is missing, tell the user
   to export the approved Claude Design page as HTML to `design/reference.html` — never design or
-  invent it yourself.
+  invent it yourself. Every extra page of `Pages:` has its own export at `design/<slug>/reference.html`;
+  a missing one is listed the same way (it may come later — the home page can be built first).
 
 Tell the user only the missing items. When all pass → set `Phase: build`, and offer once:
 `/deploy` (steps 0–6) can run now, in parallel with the build, so the client watches a preview link
@@ -105,16 +113,19 @@ while sections are made — optional, the launch itself waits for `Phase: done`.
 
 ## Phase: build
 
-Take the first section marked 🔄, otherwise the first ⬜, and run the import skill for it:
+Pages are built one after another: the home table first, then each `### Page /<slug>` table in the order of
+`Pages:`. Take the first section marked 🔄, otherwise the first ⬜ (in that page order), and run the import skill
+for it:
 
 - line A (`figma`) → `figma-import`;
 - line B (`claude-design`) → `html-import`. If that skill is not in `.claude/skills/` yet, say it
   is not installed in this kit version and stop.
 
+A page of `Pages:` with no table yet → its import step 1 (map the page) once the previous pages are ✅.
 A row with `(change N)` in Notes belongs to a design change → `/redesign` continues it.
 
-When all sections are ✅ → run `node scripts/section-check.mjs --page` (must be OK), set
-`Phase: qa`. On line A also tell the user Figma is no longer needed:
+When all sections of a page are ✅ → `node scripts/section-check.mjs --page` for the home page,
+`--page --route <slug>` for an extra page (must be OK). When every page is done → set `Phase: qa`. On line A also tell the user Figma is no longer needed:
 `Rename-Item .mcp.json .mcp.json.off` stops the Figma MCP Bridge server from starting in this
 project (explain the command in one line). Line B has nothing to switch off.
 
@@ -122,7 +133,8 @@ project (explain the command in one line). Line B has nothing to switch off.
 
 Suggest, in this order:
 
-1. `visual-qa` (dev server running);
+1. `visual-qa` (dev server running) — give it every page: the paths of `Pages:` plus `/privacy` and
+   `/thank-you` (when it exists), e.g. "use visual-qa on / /about /privacy /thank-you";
 2. `/seo-setup` if not done — for EVERY project: the skill reads `SEO:` and does `hygiene` or `full`;
 3. `/analytics` if not done and `Analytics:` is not `no` — the skill reads the switch and adds Umami, or
    GA4 together with the cookie banner;
@@ -130,7 +142,7 @@ Suggest, in this order:
    rich effects only when `Animations: rich`). Added after visual-qa, never while building sections —
    section-check compares static screenshots;
 5. `landing-auditor` (needs the production build: the user runs `pnpm prod` → port 3001; dev on
-   3000 can keep running);
+   3000 can keep running) — on every page of `Pages:`;
 6. `code-reviewer`.
 
 Never launch an agent yourself — name it and wait for the user to ask. When there are no Critical
@@ -146,7 +158,9 @@ Handover checklist — always: `PLACEHOLDER` comments resolved (grep the repo) a
 left; scroll animations in place (`/animate` done, reduced-motion respected); lead form tested on
 production; the messenger button opens the real chat / number (if there is one); Privacy Policy and
 404 pages in place; `Deploy: live` (or `handed over`) — live on the client's Cloudflare account with HTTPS;
-Lighthouse ≥ 90 mobile. Then by switch:
+Lighthouse ≥ 90 mobile. Several pages (`Pages:` lists more than the home page): the menu works from every page
+(links between pages, `/#<id>` to home sections), and every page has its own title and description. Then by switch:
+- `SEO: full` with several pages → every page of `Pages:` is in `sitemap.xml`.
 - `Newsletter: brevo` → signup tested on production AND the welcome email (autoresponder in the Brevo
   dashboard) arrives.
 - `Analytics: umami` → the client's Umami Website ID is set (Cloudflare build variable), and a visit and
