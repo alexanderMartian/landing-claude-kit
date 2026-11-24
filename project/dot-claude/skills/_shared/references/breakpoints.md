@@ -99,6 +99,9 @@ exactly that artboard's.
   `responsive-patterns.md`.
 - **Section spacing** takes its anchors from every artboard's map: `gapBefore` in `design/page.json` and in each
   `design/<W>/page.json` (same section ids).
+- **Several pages** (an extra page in `design/<slug>/`, its artboards in `design/<slug>/<W>/`): tokens are shared by
+  the whole site and keep the home page's anchors. An extra page's artboard whose value differs from a token at
+  that width → stop and ask (the client may have changed the design); never fork a token per page.
 
 ### Line B: the reference's breakpoints are ours
 An adaptive reference switches its layout at its own `@media` boundaries (`spec-from-html.mjs --probe` lists them).
@@ -133,14 +136,18 @@ Figma section frames often sit at a distance from each other; that distance is n
 }
 ```
 ```tsx
-// app/page.tsx — the page owns the rhythm; sections accept className and merge it with cn()
+// app/page.tsx (an extra page: app/<slug>/page.tsx) — the page owns the rhythm; sections accept className and merge it with cn()
 <ProductSection id="coffee-menu" className="mt-section-lg" … />
 <Promo className="mt-section-sm" />
 ```
 - Mobile minimum ≈ half of the design gap (never below 24 px) — without a mobile artboard; with one, its `gapBefore` from `design/<W>/page.json` (Several artboards above). Name by size (`-sm`, `-lg`) or role (`-tight`).
 - Margin, not padding: a section with a background must not grow into the gap.
 - `gapBefore: 0` → no class (sections touch in the design).
-- Verify with `node scripts/section-check.mjs --page`.
+- **Several pages:** the utilities are shared by the whole site. A gap on an extra page reuses an existing utility
+  only when it gives that page's value at every artboard width of that page (`design/<slug>/page.json` and each
+  `design/<slug>/<W>/page.json`; a page without a mobile artboard — the design width only). Otherwise it gets its own
+  utility, anchored on that page's maps (home 80 → 48 on mobile, About 80 → 32 → two utilities).
+- Verify with `node scripts/section-check.mjs --page` (every extra page: `--page --route <slug>`).
 
 ## Spacing inside sections
 - Section vertical padding: `py-section` (fluid). Sections with a different design padding get their own token.
