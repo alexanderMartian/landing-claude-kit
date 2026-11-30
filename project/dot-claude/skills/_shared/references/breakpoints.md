@@ -27,14 +27,26 @@ above it.
 @theme {
   --breakpoint-3xl: 120rem;                 /* 1920 = primary artboard */
   --container-content: 75rem;               /* design content width, e.g. 1200 */
-  --spacing-section: clamp(3rem, 1.962rem + 4.615vw, 7.5rem);   /* 48 → 120 */
+  --spacing-section: round(clamp(3rem, 1.962rem + 4.615vw, 7.5rem), 1px);   /* 48 → 120 */
   --text-display: clamp(2.25rem, 1.731rem + 2.308vw, 4.5rem);   /* 36 → 72 */
-  --text-display--line-height: 1.111;       /* 80 / 72 from Figma */
+  --text-display--line-height: round(1.111em, 1px);   /* 80 / 72 from Figma */
   --text-h2: clamp(1.75rem, 1.462rem + 1.282vw, 3rem);          /* 28 → 48 */
-  --text-h2--line-height: 1.2;
+  --text-h2--line-height: round(1.2em, 1px);
 }
 ```
 Values are examples — compute yours from the design (formula below). Utilities: `text-display`, `text-h2`, `py-section`, `max-w-content`, `3xl:`.
+
+**Whole pixels, as Figma draws them** (line A only — on line B the reference is drawn by Chrome itself, so copy
+its values as they are). Figma lays out every text line and every box on whole px; CSS keeps the
+fractions, they add up section by section, and a block that lands on y .5 gets its glyphs snapped to the other
+pixel — in a PerfectPixel overlay the text looks doubled by 1 px although every spec value passes (Hofmann:
+footer −5.3 px at 768). So:
+- line height = `round(<ratio>em, 1px)` — the ratio still scales with the size, the result is whole
+  (25.6 → 26, 13.8 → 14, 44.52 → 45). Same for one-offs: `leading-[round(1.2em,1px)]`, never `leading-[1.2]`.
+  `normal` (Figma AUTO) stays `normal`.
+- fluid spacing (padding, gap, gutter, section margins) = `round(clamp(…), 1px)`: at an artboard width the clamp
+  gives 139.998, not 140, and Chrome floors layout sizes to 1/64 px → −0.03 px per section.
+- font sizes stay unrounded — once the line height is whole, they don't change any height.
 
 Tailwind v4 notes:
 - shadcn puts its tokens into `@theme inline`. Variables there are compiled into the utilities and are **not** emitted as CSS variables in `:root` unless used, so `var(--my-token)` in your own CSS can be empty. Put your own tokens into a plain `@theme { … }` block.
@@ -68,9 +80,10 @@ minimum `M` from the tables below. Several artboards → the next section. Ready
 | 72 | 36 | `clamp(2.25rem, 1.731rem + 2.308vw, 4.5rem)` | 45 / 57 / 61 |
 | 48 | 28 | `clamp(1.75rem, 1.462rem + 1.282vw, 3rem)` | 33 / 40 / 42 |
 | 32 | 20 | `clamp(1.25rem, 1.077rem + 0.769vw, 2rem)` | 23 / 27 / 28 |
-| 120 (section padding) | 48 | `clamp(3rem, 1.962rem + 4.615vw, 7.5rem)` | 67 / 90 / 98 |
+| 120 (section padding) | 48 | `round(clamp(3rem, 1.962rem + 4.615vw, 7.5rem), 1px)` | 67 / 90 / 98 |
 
-Line height in tokens is a **ratio** (Figma px / font size), so it scales with the size.
+Line height in tokens is a **ratio** (Figma px / font size), so it scales with the size — wrapped in
+`round(<ratio>em, 1px)` (Theme setup above). A spacing token is the same clamp wrapped in `round(…, 1px)`.
 
 ## Several artboards (`design/<W>/`)
 With more than one design width — Figma mobile / tablet frames, or an adaptive HTML reference measured with
@@ -129,10 +142,10 @@ Figma section frames often sit at a distance from each other; that distance is n
 ```css
 /* app/globals.css — one utility per distinct gapBefore, fluid 360 → 1920, max = design value */
 @utility mt-section-lg {
-  margin-top: clamp(2.5rem, 1.923rem + 2.564vw, 5rem); /* 40 → 80 px */
+  margin-top: round(clamp(2.5rem, 1.923rem + 2.564vw, 5rem), 1px); /* 40 → 80 px */
 }
 @utility mt-section-sm {
-  margin-top: clamp(2rem, 1.538rem + 2.051vw, 4rem);   /* 32 → 64 px */
+  margin-top: round(clamp(2rem, 1.538rem + 2.051vw, 4rem), 1px);   /* 32 → 64 px */
 }
 ```
 ```tsx
@@ -167,6 +180,10 @@ Figma section frames often sit at a distance from each other; that distance is n
 
 ## Media
 - Keep the Figma ratio: `aspect-[w/h]` with `next/image fill` + `sizes`.
+- A fluid width × ratio can give a fractional height (330 × 5/4 = 412.5 at 768; Figma shows 413) and pushes
+  everything below onto y .5. Then put the width into a variable and round the height:
+  `[--panel-w:round(clamp(…),1px)] w-(--panel-w)` on the box, `h-[round(calc(var(--panel-w)*1.25),1px)]` on the
+  media instead of `aspect-[4/5]` (`object-cover` → the crop differs by < 1 px).
 - `sizes` = the image's **real width at every breakpoint** — the browser picks the file from it before layout, so a
   too-big `sizes` downloads a too-big file. Derive it from the layout, not by eye:
   - split: `(min-width: 1024px) 50vw, 100vw`; full-bleed: `(min-width: 1920px) 1920px, 100vw`;
@@ -180,6 +197,9 @@ Figma section frames often sit at a distance from each other; that distance is n
 
 ## Touch and forms (< 1024)
 Buttons and links ≥ 44 × 44 px (`min-h-11`), inputs `text-base` (16 px — prevents iOS zoom), button groups stack full-width (`w-full sm:w-auto`).
+- A small control inside a row whose height comes from the design (burger, icon link, inline field): grow the hit
+  area without growing the row — a `before:absolute before:-inset-*` pseudo-element, or padding + the same negative
+  margin (`py-[11.5px] -my-[11.5px]`). `size-11` on a burger in a 78 px header made it 80 (Hofmann).
 - **Fixed to the bottom of the screen** (messenger button, sticky CTA, cookie banner): keep it ≥ 16 px above the
   bottom edge and look at it on a real phone with gesture navigation — Chrome on Android (135+) draws the page
   under the gesture bar once its own bottom bar hides. Covered there → add the safe area to the offset:

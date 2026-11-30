@@ -39,11 +39,14 @@ A height that differs from Figma is a symptom: compare font size, line height, l
 |---|---|
 | `fontFamily`, `fontWeight` | font token; weight `font-*` (100 thin … 900 black) |
 | `fontSize` | type token (fluid for ≥ 32 px, .claude/skills/_shared/references/breakpoints.md) |
-| `lineHeight {unit: PIXELS, value}` | ratio = value / fontSize → in the token (`--text-*--line-height`) or `leading-[1.1]` |
-| `lineHeight {unit: PERCENT, value}` | ratio = value / 100 |
+| `lineHeight {unit: PIXELS, value}` | ratio = value / fontSize → rounded to whole px like Figma draws it: token `--text-*--line-height: round(<ratio>em, 1px)`, one-off `leading-[round(<ratio>em,1px)]` (never a bare `leading-[1.1]` — breakpoints.md → Whole pixels) |
+| `lineHeight {unit: PERCENT, value}` | ratio = value / 100, rounded the same way |
 | `lineHeight {unit: AUTO}` | `normal` — the font's own value (≈ 1.2, depends on the font). Never leave it to Tailwind: preflight sets 1.5 on the page and `text-*` sizes carry their own. Token: `--text-*--line-height: normal`; one-off: `leading-[normal]` (not `leading-normal` — that is 1.5). Nudge AI: +2–4 px on every one-line block, +33 px per page |
 | `letterSpacing {unit: PERCENT, value}` | `tracking-[value/100 em]` e.g. −2 % → `tracking-[-0.02em]` |
 | `letterSpacing {unit: PIXELS, value}` | em = value / fontSize |
+| letter spacing + `textAlignHorizontal: CENTER` | CSS adds the tracking after the last letter too, Figma doesn't → centred glyphs sit half a tracking left. Add `pl-[<tracking em>]` (left-aligned text that must end flush: `-mr-[<tracking em>]`). section-check then reports the text box "off by x +tracking" — expected, write it into Decisions |
+| digits | proportional, as Figma draws them. No `tabular-nums` unless the Figma text has it (OpenType "tnum") — it changes widths ("01 / 04" moved 2 px) |
+| a glyph the web font lacks (→ ↑ ✦ — `next/font` `latin` subset) | the browser substitutes another font → wrong size and position. Export the TEXT node as SVG through Bridge (outlined glyph), render it in an inline SVG whose `viewBox` = the text box (keep the glyph's offset inside it), `aria-hidden`; one shared component per glyph |
 | `textAlignHorizontal` | `text-left / text-center / text-right` (avoid justify) |
 | `textAutoResize: WIDTH_AND_HEIGHT` | hug — no width |
 | `textAutoResize: HEIGHT` or `NONE` | fixed width in Figma → `max-w-[..px]` or `max-w-[NNch]`, height grows |
@@ -76,7 +79,8 @@ Figma can trim a text box from the cap height of the first line to the baseline 
 | `effects: DROP_SHADOW {offset, radius, spread, color, opacity}` | `box-shadow: x y radius spread rgba()` → token `--shadow-*` |
 | `effects: INNER_SHADOW` | same with `inset` |
 | `effects: LAYER_BLUR {radius}` / `BACKGROUND_BLUR` | `blur-[r/2 px]` / `backdrop-blur-[r/2 px]` (CSS blur ≈ half of Figma radius) |
-| `strokes` + `strokeWeight`, `strokeAlign: INSIDE` | `border border-*` |
+| `strokes` + `strokeWeight`, `strokeAlign: INSIDE` | the stroke adds no size in Figma. Box with a set size (button, card with `min-h`, input) → `border border-*`. Box whose height comes from its content (a row, a section strip) → `shadow-[inset_0_-1px_0_var(--color-…)]` (one side) or `ring-1 ring-inset` — a `border` adds 1 px there (Hofmann hero row: +1 at every width) |
+| stroke 1.5 px (or any non-integer weight) on a line or icon | CSS draws it as 1 or 2 px depending on the position → SVG with `stroke-width="1.5"` and the Figma size |
 | `strokeAlign: OUTSIDE` | `ring-*` or `outline` |
 | `cornerRadius` / `cornerRadii` | radius token / `rounded-tl-* …` |
 | `opacity` (node) | `opacity-*` |
@@ -121,7 +125,7 @@ Prefer these over hand-made menus, accordions and modals. `shadcn init` already 
 ## Tokens (first section) — Tailwind v4 + shadcn
 - **Colors:** set the shadcn variables in `:root` of `app/globals.css` by role: `--background` (page bg), `--foreground` (main text), `--primary` / `--primary-foreground` (main CTA), `--secondary`, `--muted-foreground` (secondary text), `--accent`, `--card`, `--border`, `--ring`. Extra brand colors → `--brand-*` in `:root` + `--color-brand-*: var(--brand-*)` in `@theme inline`. Hex values are fine inside variables.
 - **Fonts:** `next/font` with `variable: "--font-<name>"`, then `@theme inline { --font-sans: var(--font-<name>); --font-display: var(--font-<other>); }`. A third family used by a few sections → its own token/utility (`font-alt`), applied only there; never replace `--font-sans` to fit one section (it silently changes every finished section).
-- **Type scale, section padding, spacing between sections, container, breakpoint 3xl:** see `.claude/skills/_shared/references/breakpoints.md`.
+- **Type scale, section padding, spacing between sections, container, breakpoint 3xl:** see `.claude/skills/_shared/references/breakpoints.md` — line heights as `round(<ratio>em, 1px)`, fluid spacing as `round(clamp(…), 1px)` (→ Whole pixels).
 - **Radius / shadow:** `--radius` (shadcn base) + `--radius-card`, `--shadow-card` etc. in `@theme`.
 - Name by role, not by Figma names (`primary/500` → `--primary`). If Figma has variables (`get_variable_defs`), reuse their structure.
 
