@@ -42,7 +42,10 @@
 // is fractional. Images are decoded before the shot; one still not painted is named and its pixel diff % not counted.
 // Glyph check (every artboard width, both lines): for every found spec text the box of its glyph pixels in the
 // reference PNG vs our shot — "box" off ≥ 1 px = layout issue, letters off ≥ 2 px inside a box in place = text-style
-// issue, ±1 = font rendering (info); small SVG spec elements the same way. Texts on images are skipped. A spec
+// issue, ±1 = font rendering (info); small SVG spec elements the same way. Skipped (by the DOM, not by guessing
+// from pixels): a text over an img / video / canvas / url() background (incl. a chip over a photo), outlined text
+// (stroke without fill), faint text (colour × opacity < 35%). A fraction the spec has too (Figma's own .5) is not
+// listed as "fractional inside". The script waits up to 30 s for a dev server that is still starting. A spec
 // `"_inkAccepted": { "<text start or key>": "<reason>" }` (only after the user's yes) turns those issues into info.
 // Output: a short text report + screenshots in .qa/sections/. Exit code 1 when anything is off.
 import { mkdirSync, readFileSync, existsSync, writeFileSync, readdirSync } from "node:fs";
@@ -193,12 +196,25 @@ const copyUpdated = primary?.spec?.copyUpdated === true;
 const widths = widthList(pageMode ? pageMaps.map((m) => m.width) : artboards.map((a) => a.viewport));
 
 // ---------- server + playwright ----------
-try {
-  const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
-  if (res.status >= 500) throw new Error();
-} catch {
-  console.log(`SERVER DOWN: ${url} is not reachable — run \`pnpm dev\``);
-  process.exit(2);
+// A dev server that is still starting (or compiling the first request) answers late: retry for up to 30 s.
+{
+  let up = false;
+  for (let i = 0; i < 30 && !up; i++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      up = res.status < 500;
+    } catch {
+      /* not yet */
+    }
+    if (!up) {
+      if (i === 0) console.log(`waiting for ${url} (up to 30 s)…`);
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+  if (!up) {
+    console.log(`SERVER DOWN: ${url} is not reachable — run \`pnpm dev\``);
+    process.exit(2);
+  }
 }
 
 let chromium;
@@ -456,6 +472,22 @@ async function checkTexts(page, texts, ab) {
         for (const v of B.values()) n += v;
         return n ? (2 * both) / n : 0;
       };
+      // For the glyph check: pictures in the section (img / video / canvas / url() backgrounds). A text over one
+      // can't be separated from it by colour (a star on a night sky read as a letter; a chip over a photo).
+      const pics = [...section.querySelectorAll("*")]
+        .filter((e) => /^(IMG|VIDEO|CANVAS|PICTURE)$/.test(e.tagName) || /url\(/.test(getComputedStyle(e).backgroundImage))
+        .map((e) => e.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.height > 0);
+      const alphaOf = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c || ""); const p = m ? m[1].split(/[ ,/]+/).filter(Boolean) : []; return p.length > 3 ? parseFloat(p[3]) * (p[3].endsWith("%") ? 0.01 : 1) : 1; };
+      const inkSkip = (el, r) => {
+        const s = getComputedStyle(el);
+        if (parseFloat(s.webkitTextStrokeWidth) > 0 || alphaOf(s.webkitTextFillColor) === 0) return "outlined text (stroke, no fill)";
+        let op = alphaOf(s.color);
+        for (let p = el; p && p !== document.body; p = p.parentElement) op *= Number(getComputedStyle(p).opacity);
+        if (op < 0.35) return `faint text (opacity ${Math.round(op * 100)}%)`;
+        if (pics.some((q) => r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top)) return "text on an image";
+        return null;
+      };
       // Text leaves plus their parents: a text split into spans (logo "C" + "offee") is matched as a whole.
       const base = window.__textLeaves(section);
       const els = [...new Set([...base, ...base.map((e) => e.parentElement).filter((p) => p && section.contains(p) && p !== section && (p.textContent || "").trim().length <= 80)])];
@@ -480,6 +512,7 @@ async function checkTexts(page, texts, ab) {
           left: rr.left - sr.left - fx, right: rr.right - sr.left - fx,
           top: top - sr.top - fy,
           lh: Number.isFinite(lhPx) ? lhPx : (range.getClientRects()[0] || rr).height,
+          skip: inkSkip(el, rr),
         };
       });
       const used = new Set();
@@ -502,7 +535,7 @@ async function checkTexts(page, texts, ab) {
         return {
           text: want.text, found: best.l.t, label: best.l.label, dx: Math.round(best.lx - wx), dy: Math.round(best.l.top - want.y), x: Math.round(best.lx), y: Math.round(best.l.top),
           // unrounded, frame coordinates — for the glyph (ink) check
-          raw: { left: best.l.left, right: best.l.right, top: best.l.top, lh: best.l.lh, bx: best.lx - wx, by: best.l.top - want.y },
+          raw: { left: best.l.left, right: best.l.right, top: best.l.top, lh: best.l.lh, bx: best.lx - wx, by: best.l.top - want.y, skip: best.l.skip },
           want: { x: want.x, y: want.y, w: want.w || best.l.right - best.l.left, align: ax },
         };
       });
@@ -815,6 +848,7 @@ async function inkCheck(oursB64, designB64, ab, bg, texts, glyphs) {
       const anchor = (box, align) => (align === "CENTER" ? (box.l + box.r) / 2 : align === "RIGHT" ? box.r : box.l);
       const rows = texts.map((tx) => {
         const { raw, want } = tx;
+        if (raw.skip) return { text: tx.text, skip: raw.skip };
         // Figma PNG = frame coordinates; our shot = section coordinates (frame + fx / fy)
         const f = ink(F, [want.x, want.y, want.w, raw.lh], PAD);
         const v = ink(L, [raw.left + fx, raw.top + fy, raw.right - raw.left, raw.lh], PAD);
@@ -892,7 +926,7 @@ async function inkReport(page, buf, ab, spec, textRes) {
   let exact = 0;
   for (const r of rows) {
     const q = `"${r.text.slice(0, 30)}"`;
-    if (r.skip) { skipped.push(q); continue; }
+    if (r.skip) { skipped.push(`${q} (${r.skip})`); continue; }
     const bx = r1(r.boxX), by = r1(r.boxY);
     const probs = [];
     if (Math.abs(bx) >= 1 || Math.abs(by) >= 1)
@@ -924,7 +958,7 @@ async function inkReport(page, buf, ab, spec, textRes) {
   if (noise.length) out.push(`   ink ±1 (Figma / Chrome font rendering, not counted): ${noise.slice(0, 6).join(", ")}${noise.length > 6 ? ` … +${noise.length - 6}` : ""}`);
   if (wide.length) out.push(`   ink width differs ≥ 2 px (info — rendering on a long line, or a different wrap / digit): ${wide.slice(0, 6).join(", ")}`);
   if (acc.length) out.push(`   ink accepted (_inkAccepted in the spec): ${acc.join(", ")}`);
-  if (skipped.length) out.push(`   ink skipped (text on an image or not separable): ${skipped.slice(0, 6).join(", ")}${skipped.length > 6 ? ` … +${skipped.length - 6}` : ""}`);
+  if (skipped.length) out.push(`   ink skipped: ${skipped.slice(0, 6).join(", ")}${skipped.length > 6 ? ` … +${skipped.length - 6}` : ""}`);
   return out;
 }
 
@@ -1083,9 +1117,19 @@ for (const width of widths) {
         const sec = [];
         if (own && isFrac(own.rawH)) sec.push(`height ${fmtPx(own.rawH)}`);
         if (own && isFrac(own.rawY)) lines.push(`   section top ${fmtPx(own.rawY)} is not whole px — the fraction comes from above: run --page`);
+        // Figma itself has .5 for a centred item (burger y 34.5): the same fraction in the spec is no finding
+        const fracOf = (v) => v - Math.floor(v);
+        const sameFrac = (ours, design) =>
+          typeof design === "number" && Math.abs(fracOf(ours) - fracOf(design)) < 0.02;
         const inner = keys
           .filter((k) => k !== id && m[k])
-          .flatMap((k) => [isFrac(m[k].rawY) ? `${k} y ${fmtPx(m[k].rawY)}` : null, isFrac(m[k].rawH) ? `${k} h ${fmtPx(m[k].rawH)}` : null])
+          .flatMap((k) => {
+            const want = spec.elements[k] ?? {};
+            return [
+              isFrac(m[k].rawY) && !sameFrac(m[k].rawY, typeof want.y === "number" ? want.y + ab.frameY : undefined) ? `${k} y ${fmtPx(m[k].rawY)}` : null,
+              isFrac(m[k].rawH) && !sameFrac(m[k].rawH, want.h) ? `${k} h ${fmtPx(m[k].rawH)}` : null,
+            ];
+          })
           .filter(Boolean);
         if (sec.length) {
           lines.push(`   - not whole px: ${id} ${sec.join(", ")} — Figma draws whole px; look for an unrounded line height, spacing clamp() or media ratio (breakpoints.md → Whole pixels)`);
