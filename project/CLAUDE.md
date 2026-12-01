@@ -72,7 +72,7 @@ GSAP only if the client asked for it. Sanity CMS only when `CMS: sanity` (not im
 - `pnpm check:size` — OpenNext build for Cloudflare + Worker size (limit since 2026-09-04: 64 MiB uncompressed on every plan — "Total Upload" in the output; gzip is shown for reference only). Linux/CI only — on Windows Cloudflare builds it for you after push; don't run it locally
 
 ## Structure
-- `app/` — routes; `app/layout.tsx` holds fonts, metadata defaults, JSON-LD, `<MessengerButton />`
+- `app/` — routes; `app/layout.tsx` holds fonts, metadata defaults, JSON-LD, the `@container` wrapper (header, page, footer) and `<MessengerButton />` outside it
 - `app/<slug>/page.tsx` — an extra page from the design (`Pages:`): its sections in design order and its own `metadata`. Reserved slugs: `privacy`, `thank-you`, `api`
 - `app/privacy/page.tsx` (every package), `app/not-found.tsx` (custom 404), `app/thank-you/page.tsx` (Standard+; deleted on Basic) — texts in `content/site.ts`
 - `app/api/contact/route.ts` — lead form endpoint (`FORM_PROVIDER` switch); `app/api/subscribe/route.ts` — newsletter signup (Standard+)
@@ -93,6 +93,7 @@ GSAP only if the client asked for it. Sanity CMS only when `CMS: sanity` (not im
 ## Conventions
 - Server Components by default. `"use client"` only for interactivity (Motion, forms, toggles) and keep those components small.
 - Mobile-first Tailwind. Check 360px first.
+- Fluid sizes (`clamp()`) use `cqi`, never `vw` — `vw` counts the ~15 px desktop scrollbar. `app/layout.tsx` wraps header, page and footer in `<div className="@container">`; every fixed element (messenger, cookie banner, toasts) stays outside it. `sizes` of images keeps `vw`.
 - No fixed heights on text, cards or sections: no `h-*`, no `max-h-*` + `overflow-hidden` on text. Height comes from content; sections use `min-h-*`; text width via `max-w-*`. Fixed sizes only for icons, avatars, dots.
 - Spacing between sections: `mt-section-*` utilities (from `design/page.json`), set on the section in the page that renders it (`app/page.tsx` or `app/<slug>/page.tsx`); sections accept `className`.
 - Several pages: section ids are unique across the whole site (`about-hero`, never a second `hero`). Header and footer are shared (`app/layout.tsx`) and built from the home design. Links to home sections are `/#<id>` (they work from every page), links between pages use `next/link` (`/<slug>`), the current page's nav link gets `aria-current="page"`. A one-page site keeps plain `#<id>` anchors.

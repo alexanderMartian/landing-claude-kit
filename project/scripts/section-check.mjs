@@ -39,7 +39,8 @@
 // Whole pixels (line A only — `- Design source: figma` in CLAUDE.md): Figma draws every line and box on whole px.
 // At artboard widths a spec lineHeight must equal round(design) exactly (25.6 → 26), a section's height must be
 // whole (issue; fractional boxes inside are listed as info), and --page names the first section whose top or height
-// is fractional. Images are decoded before the shot; one still not painted is named and its pixel diff % not counted.
+// is fractional. --page also opens every artboard width in a window with a classic scrollbar (window = width + bar,
+// page = width) — a section that moves there means fluid sizes in vw (they count the bar); use cqi. Images are decoded before the shot; one still not painted is named and its pixel diff % not counted.
 // Glyph check (every artboard width, both lines): for every found spec text the box of its glyph pixels in the
 // reference PNG vs our shot — "box" off ≥ 1 px = layout issue, letters off ≥ 2 px inside a box in place = text-style
 // issue, ±1 = font rendering (info); small SVG spec elements the same way. Skipped (by the DOM, not by guessing
@@ -992,6 +993,32 @@ async function pagePositions(page, ids) {
   }, ids);
 }
 
+// Line A: the same page in a window with a classic (desktop Windows) scrollbar. Playwright hides scrollbars by default,
+// so everything above sees a page as wide as the window; a real desktop window is ~15 px wider than its page. Fluid
+// sizes in vw count that scrollbar (a 768 page sized as 783); in cqi (the @container wrapper) they don't. Sections
+// must stay where they are. null = scrollbars overlay here (macOS default), nothing to compare.
+let sbBrowser = null;
+async function scrollbarPositions(width, ids) {
+  sbBrowser ??= await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), ignoreDefaultArgs: ["--hide-scrollbars"] });
+  const context = await sbBrowser.newContext({ viewport: { width, height: 1000 }, deviceScaleFactor: 1, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  await page.goto(url, { waitUntil: "networkidle", timeout: 45000 });
+  const sb = await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth);
+  if (sb <= 0) { await context.close(); return null; }
+  await page.setViewportSize({ width: width + sb, height: 1000 }); // page width = the artboard again
+  await page.addStyleTag({ content: FREEZE_CSS });
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(async () => {
+    for (let y = 0; y < document.documentElement.scrollHeight; y += 700) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); }
+    window.scrollTo(0, 0);
+  });
+  await page.waitForTimeout(250);
+  const pos = await pagePositions(page, ids);
+  const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
+  await context.close();
+  return { sb, clientWidth, pos };
+}
+
 async function runPage() {
   const TOLP = 2;
   let issues = 0;
@@ -1035,6 +1062,15 @@ async function runPage() {
             : `${start.id} height ${fmtPx(p.rawH)} (design ${start.height}) — inside ${start.id}`;
           lines.push(`   - not whole px from ${start.id}: ${where}; every section below sits on a fraction (glyphs move to another pixel row). Look for an unrounded line height, spacing clamp() or media ratio (breakpoints.md → Whole pixels)`);
         }
+        const sbRun = await scrollbarPositions(width, built.map((s) => s.id));
+        if (!sbRun) lines.push(`   scrollbar check skipped: scrollbars overlay the page in this browser`);
+        else {
+          const drift = built.find((s) => sbRun.pos[s.id] && Math.abs(sbRun.pos[s.id].rawTop - pos[s.id].rawTop) > 1);
+          if (drift) {
+            const d = sbRun.pos[drift.id].rawTop - pos[drift.id].rawTop;
+            lines.push(`   - with a ${sbRun.sb} px scrollbar (window ${width + sbRun.sb}, page ${sbRun.clientWidth}) ${drift.id} moves ${d > 0 ? "+" : ""}${fmtPx(d)} px: fluid sizes in vw count the scrollbar — use cqi inside the @container wrapper (breakpoints.md → Fluid size formula)`);
+          } else lines.push(`   scrollbar ${sbRun.sb} px: same positions ✓`);
+        }
       }
       if (firstOff) {
         const i = built.indexOf(firstOff.s);
@@ -1065,6 +1101,7 @@ async function runPage() {
   }
   if (notBuilt.size) console.log(`Not built yet (skipped): ${[...notBuilt].join(", ")}`);
   await browser.close();
+  if (sbBrowser) await sbBrowser.close();
   console.log(issues ? `RESULT: ${issues} issue(s)` : "RESULT: OK");
   process.exit(issues ? 1 : 0);
 }

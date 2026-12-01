@@ -27,10 +27,10 @@ above it.
 @theme {
   --breakpoint-3xl: 120rem;                 /* 1920 = primary artboard */
   --container-content: 75rem;               /* design content width, e.g. 1200 */
-  --spacing-section: round(clamp(3rem, 1.962rem + 4.615vw, 7.5rem), 1px);   /* 48 → 120 */
-  --text-display: clamp(2.25rem, 1.731rem + 2.308vw, 4.5rem);   /* 36 → 72 */
+  --spacing-section: round(clamp(3rem, 1.962rem + 4.615cqi, 7.5rem), 1px);   /* 48 → 120 */
+  --text-display: clamp(2.25rem, 1.731rem + 2.308cqi, 4.5rem);   /* 36 → 72 */
   --text-display--line-height: round(1.111em, 1px);   /* 80 / 72 from Figma */
-  --text-h2: clamp(1.75rem, 1.462rem + 1.282vw, 3rem);          /* 28 → 48 */
+  --text-h2: clamp(1.75rem, 1.462rem + 1.282cqi, 3rem);          /* 28 → 48 */
   --text-h2--line-height: round(1.2em, 1px);
 }
 ```
@@ -70,17 +70,29 @@ Two anchors — value `V1` at width `W1` (narrow end) and `V2` at `W2` (wide end
 ```
 slope     = (V2 − V1) / (W2 − W1)
 intercept = V1 − slope × W1
-token     = clamp(V1/16 rem, intercept/16 rem + slope×100 vw, V2/16 rem)
+token     = clamp(V1/16 rem, intercept/16 rem + slope×100 cqi, V2/16 rem)
 ```
 At `W1` it returns exactly `V1`, at `W2` exactly `V2`, so both ends pass the spec check.
+**`cqi`, not `vw`.** `vw` is 1% of the window *including* the classic ~15 px scrollbar of desktop Windows browsers
+(and macOS with "always show scrollbars"): a 768 px page in a 783 px window gets every fluid size computed for 783
+(Hofmann: wordmark 106.05 instead of 104, sections drifting down to +21 px). `cqi` is 1% of the nearest container's
+inline size — the starter's `app/layout.tsx` wraps header, page and footer in `<div className="@container">`
+(`container-type: inline-size`), so `cqi` = the page width without the scrollbar. Phones and the checker's browser
+have overlay scrollbars, so `vw` there looks right — the bug only shows in a normal desktop window.
+- Every fixed element (messenger button, cookie banner, toasts, a fixed header) stays **outside** the wrapper:
+  a container can become the containing block of its fixed descendants. A Sheet / Dialog portals into `body` — fine.
+- `sizes` of images stays in `vw` (the browser picks the file before layout; a scrollbar's 15 px don't matter).
+- Breakpoints (`md:` `lg:` `xl:`) are media queries of the window: near each one a ~15 px band switches a little
+  early. At artboard widths nothing changes — leave them.
+- Line B copies the reference's own fluid values as they are (they may be `vw`): the reference behaves the same way.
 **One artboard** (desktop only): `W2` = the design width, `V2` = the design value `D`; `W1` = 360, `V1` = a mobile
 minimum `M` from the tables below. Several artboards → the next section. Ready values for 360 → 1920:
 | D at 1920 | M at 360 | token | at 768 / 1280 / 1440 |
 |---|---|---|---|
-| 72 | 36 | `clamp(2.25rem, 1.731rem + 2.308vw, 4.5rem)` | 45 / 57 / 61 |
-| 48 | 28 | `clamp(1.75rem, 1.462rem + 1.282vw, 3rem)` | 33 / 40 / 42 |
-| 32 | 20 | `clamp(1.25rem, 1.077rem + 0.769vw, 2rem)` | 23 / 27 / 28 |
-| 120 (section padding) | 48 | `round(clamp(3rem, 1.962rem + 4.615vw, 7.5rem), 1px)` | 67 / 90 / 98 |
+| 72 | 36 | `clamp(2.25rem, 1.731rem + 2.308cqi, 4.5rem)` | 45 / 57 / 61 |
+| 48 | 28 | `clamp(1.75rem, 1.462rem + 1.282cqi, 3rem)` | 33 / 40 / 42 |
+| 32 | 20 | `clamp(1.25rem, 1.077rem + 0.769cqi, 2rem)` | 23 / 27 / 28 |
+| 120 (section padding) | 48 | `round(clamp(3rem, 1.962rem + 4.615cqi, 7.5rem), 1px)` | 67 / 90 / 98 |
 
 Line height in tokens is a **ratio** (Figma px / font size), so it scales with the size — wrapped in
 `round(<ratio>em, 1px)` (Theme setup above). A spacing token is the same clamp wrapped in `round(…, 1px)`.
@@ -98,8 +110,8 @@ exactly that artboard's.
 ```css
 /* app/globals.css */
 @utility text-h2 {
-  font-size: clamp(2rem, 1.523rem + 2.036vw, 2.5rem);                   /* 32 @375 → 40 @768 */
-  @variant md { font-size: clamp(2.5rem, 2.167rem + 0.694vw, 3rem); }   /* 40 @768 → 48 @1920 */
+  font-size: clamp(2rem, 1.523rem + 2.036cqi, 2.5rem);                   /* 32 @375 → 40 @768 */
+  @variant md { font-size: clamp(2.5rem, 2.167rem + 0.694cqi, 3rem); }   /* 40 @768 → 48 @1920 */
 }
 ```
 - **An artboard width that is not a theme breakpoint** (834, 1366): name it once in `@theme`
@@ -142,10 +154,10 @@ Figma section frames often sit at a distance from each other; that distance is n
 ```css
 /* app/globals.css — one utility per distinct gapBefore, fluid 360 → 1920, max = design value */
 @utility mt-section-lg {
-  margin-top: round(clamp(2.5rem, 1.923rem + 2.564vw, 5rem), 1px); /* 40 → 80 px */
+  margin-top: round(clamp(2.5rem, 1.923rem + 2.564cqi, 5rem), 1px); /* 40 → 80 px */
 }
 @utility mt-section-sm {
-  margin-top: round(clamp(2rem, 1.538rem + 2.051vw, 4rem), 1px);   /* 32 → 64 px */
+  margin-top: round(clamp(2rem, 1.538rem + 2.051cqi, 4rem), 1px);   /* 32 → 64 px */
 }
 ```
 ```tsx
