@@ -374,6 +374,20 @@ Any phase, even after handover → `/redesign`. Never re-pull sections by hand.
   (ColorZilla…), not from the code.
 - Lighthouse on your computer doesn't measure INP (the reaction to clicks) — check it in PageSpeed Insights after
   launch.
+- **Figma MCP Bridge: `/mcp` shows `figma-bridge` failed / CONNECTION_CLOSED**, and running its `npx` command by hand
+  prints `Class extends value undefined is not a constructor` → Node 26 with npm 11 breaks it. Use Node 24 (LTS):
+  `nvm install 24` → `nvm use 24` (nvm-windows), `node -v` in Warp and in Claude, then restart Claude Code (Hofmann).
+- **A CSS change doesn't show up** (a new class or a `globals.css` edit has no effect, `.tsx` edits do): the dev server
+  (Turbopack, the part of `pnpm dev` that rebuilds the site on every save) sometimes stops rebuilding `globals.css`.
+  Not a code problem — stop `pnpm dev` (Ctrl+C) and start it again, then Ctrl+Shift+R in the browser. Claude checks
+  first whether the change reached the browser and asks you for this restart instead of rewriting code (Hofmann).
+- **A replaced photo still shows the old picture:** `next/image` keeps optimised copies by the file's address — in
+  `.next\dev\cache\images` and in the dev server's memory. figma-import re-exports a changed asset under a **new name**
+  (`cta-390.jpg` → `cta-390-2.jpg`), so nothing needs clearing. Replaced a file under the same name by hand →
+  Ctrl+C, `Remove-Item -Recurse -Force .next\dev\cache\images\*`, `pnpm dev` (Claude can't delete it: Claude Code
+  protects `.next` from the agent).
+- **Commands are only the skills listed in [Skills](#skills).** There is no `/new-landing` (Claude once invented it on
+  Hofmann — it is in neither the kit nor its history): a new project is `/landing`.
 
 ## Changing the kit
 

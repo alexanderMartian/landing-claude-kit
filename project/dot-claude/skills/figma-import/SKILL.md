@@ -136,7 +136,7 @@ Steps 1–3 below run for the primary artboard into `design/`, then for every ex
      1. before: hide every layer drawn over the photo — texts, chips, buttons, play icons, scrim / tint fills — **on every artboard you export from** (on Hofmann the 768 / 390 frames kept the CTA text and buttons); set Corner radius to 0 on the image and its frames (radius comes from CSS; otherwise white corners); check `clipsContent` on the parents up to the artboard (a clipping track cut gallery photos 4–6 to empty frames);
      2. after: open the exported file and look at it — only the picture, no text, chips, scrim, white corners, empty area. Take the size from the file itself: Bridge reports 1x width / height even for `scale: 2`. Put that size into `width` / `height` of the image;
      3. last: the hidden layers are shown and the radius restored — by the user, or by you from the log.
-   - **Re-export under the same name:** delete the old file first (Bridge doesn't overwrite). The dev server keeps the old picture: ask the user to stop `pnpm dev`, clear `.next\dev\cache\images` (you may not delete it) and start it again — clearing alone is not enough, the image optimizer keeps the old source in memory.
+   - **Re-export of a changed asset → a new file name** (`cta-390.jpg` → `cta-390-2.jpg`, next `-3`…): `next/image` keeps optimised copies by address — in `.next\dev\cache\images` (you may not delete it) and in the dev server's memory — so the same name keeps showing the old picture. Update the path in `content/site.ts` / the component, update `width` / `height`, delete the old file in the same commit. No cache clearing, no restart.
 3. Write `design/<id>.spec.json` (extra artboard: `design/<W>/<id>.spec.json`) — 6–15 elements that define the look (section box, headings, one body text, buttons, one representative card, media, auto-layout containers):
 ```json
 {
@@ -201,7 +201,7 @@ Read `references/figma-mapping.md` and `.claude/skills/_shared/references/breakp
 4. When spec and texts are clean, **always** open `.qa/sections/<id>-diff.png` — and `<id>-<W>-diff.png` for every extra artboard — (a low % proves nothing: a dark, sparse section hid a 70 px shift at 3%). Red = differs from Figma. Go through the `red zones` the checker lists and name each one: font rendering (thin outline of the same glyphs), a fixed typo (only those words), or a real difference — missing or extra element, order, image crop, white box around a photo (blend mode), alignment, icons, decor. **A word or shape drawn twice = a shifted element** → add it to the spec and fix the position. Open `design/<id>.png` (or `design/<W>/<id>.png`) only if the diff is unclear.
 5. Pixel diff > 10% is reported as an issue by the checker — the section is not done until every red zone is explained and the real ones are fixed. Never write "expected" for a zone you haven't looked at; when the % grows between runs, read the diff image before explaining it.
 6. Ignore thin red outlines around glyphs and anything under 2 px. Exception: glyphs **doubled** by ~1 px in a whole block (the user sees it in a PerfectPixel overlay) are not rendering — the block sits on a fractional y. Look for an unrounded line height, spacing clamp or media ratio above it (`breakpoints.md` → Whole pixels), not in the block itself.
-7. Anti-oscillation: never undo a fix unless the next measurement got worse. If the same property flips twice, stop and report it.
+7. Anti-oscillation: never undo a fix unless the next measurement got worse. If the same property flips twice, stop and report it. A fix that "has no effect" → first check it reached the browser (CLAUDE.md → Conventions → stale CSS) before changing the code again.
 8. After 3 iterations, stop and list what still differs and why (missing font, longer copy, image crop).
 
 ## 7. Verify all widths and the page (max 2 rounds)
@@ -226,7 +226,7 @@ re-pull directly → suggest `/redesign` (it logs the change and counts the revi
    - Reference image: `/redesign` left the new screenshot in `.qa/redesign/<id>.png` (`.qa/redesign/<W>/<id>.png`; an extra page: `.qa/redesign/<slug>/…`)
      → delete the old `design/<id>.png` and move the new one there. No new screenshot (step 2b skipped) → delete
      the old one, then `save_screenshots` as in step 3.
-   - Assets: export only new or changed pictures; a picture the section no longer uses → delete its file in the
+   - Assets: export only new or changed pictures (a changed one under a new name — step 3); a picture the section no longer uses → delete its file in the
      same commit.
    - Spec: rewrite `design/<id>.spec.json` (and `design/<W>/<id>.spec.json`) from the new `get_node` — elements
      still in the design keep their keys (they are the `data-spec` values in the code), new elements get new keys,
