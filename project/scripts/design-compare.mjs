@@ -23,6 +23,8 @@
 // The reference (line B: the HTML the design was approved as; convention: design/reference.html) is served
 // over a one-shot local server. Without a reference file (line A) --measure and --shots run on the live
 // page only and say so; --offsets never needs it — the spec IS the reference numbers.
+// On line A --measure also prints the Figma side: the text box of the first spec text that starts with the query
+// (x / y on the page, w, align) and the Δ to the live element box.
 import { createServer } from "node:http";
 import { readFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join, dirname, basename, extname, resolve, sep } from "node:path";
@@ -257,6 +259,24 @@ for (const q of measures) {
     const same = vals.length === 2 && JSON.stringify(vals[0][1]) === JSON.stringify(vals[1][1]);
     console.log(`  ${same ? "=" : "≠"} ${part}`);
     for (const [n, v] of vals) console.log(`     ${n.padEnd(4)}: ${v ? JSON.stringify(v) : "not found"}`);
+  }
+  // Line A has no reference page: the Figma side is the spec's text map (text box x / y / w of that artboard).
+  if (!hasRef) {
+    const nq = String(q).toLowerCase().replace(/\s+/g, " ").trim();
+    const hit = Object.entries(specs).flatMap(([sid, sp]) =>
+      (sp?.texts ?? []).filter((t) => { const nt = String(t.text).toLowerCase().replace(/\s+/g, " ").trim(); return nt.startsWith(nq) || nq.startsWith(nt); }).map((t) => ({ sid, sp, t }))
+    )[0];
+    const sec = hit && (pageMap?.sections ?? []).find((s) => s.id === hit.sid);
+    if (!hit) console.log(`  figma: no spec text starts with ${JSON.stringify(q)} at ${width}px (texts of ${specDir ?? "no artboard"}/*.spec.json)`);
+    else {
+      const fx = Number(hit.sp.frame?.x) || 0, fy = Number(hit.sp.frame?.y) || 0;
+      const r1 = (n) => Math.round(n * 10) / 10;
+      const fig = { x: r1(hit.t.x + fx), y: sec ? r1(Number(sec.y) + hit.t.y + fy) : null, w: hit.t.w ? r1(hit.t.w) : null, align: hit.t.align ?? "LEFT" };
+      console.log(`  figma: ${hit.sid} text box ${JSON.stringify(fig)} (${specDir}/${hit.sid}.spec.json)`);
+      const el = got.live?.el;
+      if (el && fig.y !== null)
+        console.log(`     Δ live el − figma text box: x ${Math.round(el.x - fig.x)} y ${Math.round(el.y - fig.y)} w ${fig.w ? Math.round(el.w - fig.w) : "—"} (el = element box — padding, line height or a block-level width change it; section-check's text map and ink lines measure the text itself)`);
+    }
   }
 }
 

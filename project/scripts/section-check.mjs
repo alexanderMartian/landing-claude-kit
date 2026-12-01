@@ -40,6 +40,10 @@
 // At artboard widths a spec lineHeight must equal round(design) exactly (25.6 → 26), a section's height must be
 // whole (issue; fractional boxes inside are listed as info), and --page names the first section whose top or height
 // is fractional. Images are decoded before the shot; one still not painted is named and its pixel diff % not counted.
+// Glyph check (every artboard width, both lines): for every found spec text the box of its glyph pixels in the
+// reference PNG vs our shot — "box" off ≥ 1 px = layout issue, letters off ≥ 2 px inside a box in place = text-style
+// issue, ±1 = font rendering (info); small SVG spec elements the same way. Texts on images are skipped. A spec
+// `"_inkAccepted": { "<text start or key>": "<reason>" }` (only after the user's yes) turns those issues into info.
 // Output: a short text report + screenshots in .qa/sections/. Exit code 1 when anything is off.
 import { mkdirSync, readFileSync, existsSync, writeFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -470,10 +474,12 @@ async function checkTexts(page, texts, ab) {
           const lh = parseFloat(s.lineHeight);
           top = Number.isFinite(lh) ? first.top - (lh - first.height) / 2 : first.top;
         }
+        const lhPx = parseFloat(s.lineHeight);
         return {
           el, label: window.__label(el), t: norm(el.textContent || own),
           left: rr.left - sr.left - fx, right: rr.right - sr.left - fx,
           top: top - sr.top - fy,
+          lh: Number.isFinite(lhPx) ? lhPx : (range.getClientRects()[0] || rr).height,
         };
       });
       const used = new Set();
@@ -493,7 +499,12 @@ async function checkTexts(page, texts, ab) {
         }
         if (!best) return { text: want.text, missing: true };
         used.add(best.l);
-        return { text: want.text, found: best.l.t, label: best.l.label, dx: Math.round(best.lx - wx), dy: Math.round(best.l.top - want.y), x: Math.round(best.lx), y: Math.round(best.l.top) };
+        return {
+          text: want.text, found: best.l.t, label: best.l.label, dx: Math.round(best.lx - wx), dy: Math.round(best.l.top - want.y), x: Math.round(best.lx), y: Math.round(best.l.top),
+          // unrounded, frame coordinates — for the glyph (ink) check
+          raw: { left: best.l.left, right: best.l.right, top: best.l.top, lh: best.l.lh, bx: best.lx - wx, by: best.l.top - want.y },
+          want: { x: want.x, y: want.y, w: want.w || best.l.right - best.l.left, align: ax },
+        };
       });
     },
     { sid: id, texts: texts.filter((t) => t && t.text), fx: ab.frameX, fy: ab.frameY }
@@ -751,6 +762,172 @@ async function hoverCheck(page) {
   return none;
 }
 
+// ---------- glyph (ink) check: where the letters land, Figma PNG vs our shot ----------
+// What a PerfectPixel overlay shows and the element boxes don't. For every found text of spec.texts: the bounding box
+// of the glyph pixels ("ink") inside its first line, in the Figma PNG and in our shot. Δbox = where the text box sits
+// (layout), Δink in box = where the letters sit inside it (text style). Built from ink-compare (Hofmann, 2026-11-30):
+// ink = |ΔR|+|ΔG|+|ΔB| > 90 against the colour at the search area's top-left; search area = line box + 4 px
+// (2 px for glyph elements); a transparent Figma PNG is composited over the section's background first (else faint
+// anti-aliased pixels count as ink and Figma looks ~1 px wider).
+const INK_PAD = 4, INK_EL_PAD = 2;
+async function inkCheck(oursB64, designB64, ab, bg, texts, glyphs) {
+  const page = await browser.newPage();
+  const res = await page.evaluate(
+    async ({ oursB64, designB64, fx, fy, bg, texts, glyphs, PAD, EL_PAD }) => {
+      const load = async (b64, fill) => {
+        const img = new Image();
+        img.src = "data:image/png;base64," + b64;
+        await img.decode();
+        const c = new OffscreenCanvas(img.naturalWidth, img.naturalHeight);
+        const ctx = c.getContext("2d", { willReadFrequently: true });
+        if (fill) { ctx.fillStyle = fill; ctx.fillRect(0, 0, c.width, c.height); }
+        ctx.drawImage(img, 0, 0);
+        return ctx.getImageData(0, 0, c.width, c.height);
+      };
+      const [L, F] = [await load(oursB64), await load(designB64, bg)];
+      // ink box inside [x, y, w, h] + pad; null = no ink; full = ink fills the whole area (text on a photo / chip)
+      const ink = (im, [bx, by, bw, bh], pad) => {
+        const x0 = Math.max(0, Math.floor(bx - pad)), y0 = Math.max(0, Math.floor(by - pad));
+        const x1 = Math.min(im.width - 1, Math.ceil(bx + bw + pad)), y1 = Math.min(im.height - 1, Math.ceil(by + bh + pad));
+        if (x1 <= x0 || y1 <= y0) return null;
+        const at = (x, y) => (y * im.width + x) * 4;
+        const b0 = at(x0, y0), bgc = [im.data[b0], im.data[b0 + 1], im.data[b0 + 2]];
+        let l = 1e9, t = 1e9, r = -1, b = -1;
+        const cols = new Uint8Array(x1 - x0 + 1);
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          const i = at(x, y);
+          if (Math.abs(im.data[i] - bgc[0]) + Math.abs(im.data[i + 1] - bgc[1]) + Math.abs(im.data[i + 2] - bgc[2]) > 90) {
+            if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; cols[x - x0] = 1;
+          }
+        }
+        if (r < 0) return null;
+        // glyph runs: columns of ink separated by ≥ 3 empty columns ("01" · "/" · "04")
+        const runs = [];
+        let start = -1, gap = 0;
+        cols.forEach((v, i) => {
+          if (v) { if (start < 0) start = i; gap = 0; }
+          else if (start >= 0 && ++gap >= 3) { runs.push(`${start + x0}–${i - gap + x0}`); start = -1; gap = 0; }
+        });
+        if (start >= 0) runs.push(`${start + x0}–${cols.length - 1 - gap + x0}`);
+        const full = l <= x0 + 1 && r >= x1 - 1 && t <= y0 + 1 && b >= y1 - 1;
+        return { l, t, r: r + 1, b: b + 1, runs, full };
+      };
+      const anchor = (box, align) => (align === "CENTER" ? (box.l + box.r) / 2 : align === "RIGHT" ? box.r : box.l);
+      const rows = texts.map((tx) => {
+        const { raw, want } = tx;
+        // Figma PNG = frame coordinates; our shot = section coordinates (frame + fx / fy)
+        const f = ink(F, [want.x, want.y, want.w, raw.lh], PAD);
+        const v = ink(L, [raw.left + fx, raw.top + fy, raw.right - raw.left, raw.lh], PAD);
+        if (!f || !v) return { text: tx.text, skip: "no ink found (text on an image, or colour too close to the background)" };
+        if (f.full || v.full) return { text: tx.text, skip: "text on an image or a chip — ink not separable" };
+        const vf = { l: v.l - fx, r: v.r - fx, t: v.t - fy, b: v.b - fy };
+        const absX = anchor(vf, want.align) - anchor(f, want.align), absY = vf.t - f.t;
+        return {
+          text: tx.text,
+          boxX: raw.bx, boxY: raw.by,
+          inX: Math.round(absX - raw.bx), inY: Math.round(absY - raw.by),
+          dw: (v.r - v.l) - (f.r - f.l),
+          runs: `fig ${f.runs.join(", ")} · ours ${v.runs.map((s) => s.replace(/\d+/g, (n) => String(n - fx))).join(", ")}`,
+        };
+      });
+      const els = glyphs.map((g) => {
+        const f = ink(F, [g.fx, g.fy, g.fw, g.fh], EL_PAD);
+        const v = ink(L, [g.x + fx, g.y + fy, g.w, g.h], EL_PAD);
+        if (!f || !v || f.full || v.full) return { key: g.key, skip: true };
+        return {
+          key: g.key,
+          inX: Math.round((v.l - fx - g.x) - (f.l - g.fx)), inY: Math.round((v.t - fy - g.y) - (f.t - g.fy)),
+          dw: (v.r - v.l) - (f.r - f.l), dh: (v.b - v.t) - (f.b - f.t),
+        };
+      });
+      return { rows, els };
+    },
+    { oursB64, designB64, fx: ab.frameX, fy: ab.frameY, bg, texts, glyphs, PAD: INK_PAD, EL_PAD: INK_EL_PAD }
+  );
+  await page.close();
+  return res;
+}
+
+// Levels: box off ≥ 1 px → issue (layout, always fixable); letters off ≥ 2 px inside a box in place → issue (text
+// style); letters ±1 → info (Figma and Chrome render the same font differently); text on an image → skipped.
+// spec "_inkAccepted": { "<text start>": "<reason>" } — set only after the user's yes (Decisions) — turns a text's
+// ink issues into info. Texts already off by > 3 px are reported by the text map and not repeated here.
+const normInk = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
+async function inkReport(page, buf, ab, spec, textRes) {
+  if (!spec || !existsSync(ab.png)) return [];
+  const found = (textRes ?? []).filter((r) => r.raw && Math.abs(r.dx) <= TEXT_TOL && Math.abs(r.dy) <= TEXT_TOL);
+  const { bg, glyphs } = await page.evaluate(
+    ({ sid, els, fx, fy }) => {
+      const sec = document.getElementById(sid);
+      let e = sec, bg = "";
+      while (e && /^(rgba\(0, 0, 0, 0\)|transparent)$/.test((bg = getComputedStyle(e).backgroundColor))) e = e.parentElement;
+      if (!e) bg = "#ffffff";
+      const sr = sec.getBoundingClientRect();
+      const glyphs = [];
+      // glyph elements: small spec elements with a full box whose element is an SVG (or holds only an SVG)
+      for (const [key, w] of Object.entries(els)) {
+        if (![w.x, w.y, w.w, w.h].every((n) => typeof n === "number") || w.w > 64 || w.h > 64) continue;
+        const el = sec.querySelector(`[data-spec="${key}"]`);
+        if (!el) continue;
+        const isGlyph = el.tagName.toLowerCase() === "svg" || (!(el.textContent || "").trim() && !!el.querySelector("svg"));
+        if (!isGlyph) continue;
+        const r = el.getBoundingClientRect();
+        glyphs.push({ key, x: r.left - sr.left - fx, y: r.top - sr.top - fy, w: r.width, h: r.height, fx: w.x, fy: w.y, fw: w.w, fh: w.h });
+      }
+      return { bg, glyphs };
+    },
+    { sid: id, els: spec.elements ?? {}, fx: ab.frameX, fy: ab.frameY }
+  );
+  if (!found.length && !glyphs.length) return [];
+  const { rows, els } = await inkCheck(buf.toString("base64"), readFileSync(ab.png).toString("base64"), ab, bg, found, glyphs);
+  const accepted = spec._inkAccepted && typeof spec._inkAccepted === "object" ? spec._inkAccepted : {};
+  const acceptedFor = (text) => {
+    const n = normInk(text);
+    const k = Object.keys(accepted).find((a) => normInk(a) && n.startsWith(normInk(a)));
+    return k ? accepted[k] : null;
+  };
+  const sign = (n) => (n > 0 ? `+${n}` : `${n}`);
+  const r1 = (n) => Math.round(n * 10) / 10;
+  const issues = [], noise = [], wide = [], acc = [], skipped = [];
+  let exact = 0;
+  for (const r of rows) {
+    const q = `"${r.text.slice(0, 30)}"`;
+    if (r.skip) { skipped.push(q); continue; }
+    const bx = r1(r.boxX), by = r1(r.boxY);
+    const probs = [];
+    if (Math.abs(bx) >= 1 || Math.abs(by) >= 1)
+      probs.push(`box ${[Math.abs(bx) >= 1 ? `x ${sign(bx)}` : "", Math.abs(by) >= 1 ? `y ${sign(by)}` : ""].filter(Boolean).join(" ")} → layout around the text (padding, gap, a height above)`);
+    if (Math.abs(r.inX) >= 2 || Math.abs(r.inY) >= 2)
+      probs.push(`letters ${[Math.abs(r.inX) >= 2 ? `x ${sign(r.inX)}` : "", Math.abs(r.inY) >= 2 ? `y ${sign(r.inY)}` : ""].filter(Boolean).join(" ")} inside the box → text style (line height, letter-spacing, tabular-nums, a glyph the font lacks)${Math.abs(r.inX) >= 2 ? ` · glyph runs ${r.runs}` : ""}`);
+    if (probs.length) {
+      const why = acceptedFor(r.text);
+      if (why) acc.push(`${q} (${why})`);
+      else issues.push(`   - ink ${q}: ${probs.join("; ")}`);
+      continue;
+    }
+    if (Math.abs(r.inX) === 1 || Math.abs(r.inY) === 1) noise.push(q);
+    else exact++;
+    if (Math.abs(r.dw) >= 2) wide.push(`${q} ${sign(r.dw)}`);
+  }
+  for (const g of els) {
+    if (g.skip) { skipped.push(`[${g.key}]`); continue; }
+    if (Math.abs(g.inX) >= 2 || Math.abs(g.inY) >= 2 || Math.abs(g.dw) >= 2 || Math.abs(g.dh) >= 2) {
+      const why = acceptedFor(g.key);
+      const msg = `glyph [${g.key}]: offset x ${sign(g.inX)} y ${sign(g.inY)}, size ${sign(g.dw)} × ${sign(g.dh)} vs Figma → use the glyph outline exported from Figma (figma-mapping.md → Text)`;
+      if (why) acc.push(`[${g.key}] (${why})`);
+      else issues.push(`   - ink ${msg}`);
+    } else exact++;
+  }
+  const checked = rows.length + els.length - skipped.length;
+  const out = [`   ink: ${exact}/${checked} exact · ${noise.length} ±1 · ${issues.length} off${skipped.length ? ` · ${skipped.length} skipped` : ""}`];
+  out.push(...issues);
+  if (noise.length) out.push(`   ink ±1 (Figma / Chrome font rendering, not counted): ${noise.slice(0, 6).join(", ")}${noise.length > 6 ? ` … +${noise.length - 6}` : ""}`);
+  if (wide.length) out.push(`   ink width differs ≥ 2 px (info — rendering on a long line, or a different wrap / digit): ${wide.slice(0, 6).join(", ")}`);
+  if (acc.length) out.push(`   ink accepted (_inkAccepted in the spec): ${acc.join(", ")}`);
+  if (skipped.length) out.push(`   ink skipped (text on an image or not separable): ${skipped.slice(0, 6).join(", ")}${skipped.length > 6 ? ` … +${skipped.length - 6}` : ""}`);
+  return out;
+}
+
 // ---------- page mode ----------
 // Positions of all sections from design/page.json. y in the map is relative to the top of the design frame.
 async function pagePositions(page, ids) {
@@ -886,6 +1063,7 @@ for (const width of widths) {
   }
   const buf = await section.screenshot({ path: shot });
   const lines = [];
+  let textRes = null; // found texts (with unrounded boxes) — reused by the glyph check
 
   if (ab) {
     if (spec?.elements) {
@@ -922,6 +1100,7 @@ for (const width of widths) {
       lines.push(`${lines.length ? "   " : ""}texts: skipped (copy updated after design — /client-copy)`);
     } else if (Array.isArray(spec?.texts) && spec.texts.length) {
       const res = await checkTexts(page, spec.texts, ab);
+      textRes = res;
       const fails = res.filter((r) => r.fail);
       lines.push(`${lines.length ? "   " : ""}texts ${res.length - fails.length}/${res.length} OK`);
       for (const r of fails.slice(0, 12)) lines.push(`   - ${r.fail}`);
@@ -950,6 +1129,11 @@ for (const width of widths) {
         }
       }
       if (!ab.frameX && !ab.frameY && Math.abs(d.oursH - d.designH) > 4) { lines.push(`   - height: ours ${d.oursH} ≠ design ${d.designH}`); total++; }
+      const inkLines = await inkReport(page, buf, ab, spec, textRes);
+      for (const l of inkLines) {
+        lines.push(l);
+        if (l.startsWith("   - ")) total++;
+      }
     }
   } else if (width > widest && Object.keys(atDesign).length) {
     const m = await measure(page, Object.keys(atDesign));

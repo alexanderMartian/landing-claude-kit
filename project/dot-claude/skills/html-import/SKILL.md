@@ -188,7 +188,8 @@ Tokens sections still apply where they are not Figma-specific, plus
 ## 6. Verify the measured widths (loop, max 3 iterations for all of them together)
 1. `node scripts/section-check.mjs <id> --widths <design width>` — with extra widths list every
    measured width (`--widths 1440,768,375`); each is compared with its own spec and image. Fix every
-   spec mismatch and every `texts` line; numbers win over impressions.
+   spec mismatch, every `texts` line and every `ink` issue (glyphs off: box → layout, letters → text
+   style — read as in figma-import step 6.3; ±1 is rendering, info only); numbers win over impressions.
 2. When numbers are clean, **always** open `.qa/sections/<id>-diff.png` (and `<id>-<W>-diff.png`
    for every extra width) and explain every red zone (font rendering / fixed typo / real
    difference). A word or shape drawn twice = a shifted element → fix the position. For manual
