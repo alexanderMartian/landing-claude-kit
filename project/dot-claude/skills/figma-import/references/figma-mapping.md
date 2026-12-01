@@ -119,6 +119,7 @@ Prefer these over hand-made menus, accordions and modals. `shadcn init` already 
 - cut-outs (a picture with a transparent background) → PNG `scale: 2` (JPG turns transparency into white). A cut-out look made with a white background + multiply → JPG + `mix-blend-multiply` (Paint table).
 - the same picture on both sides (decor): reuse one file with `scale-x-[-1]` only if Figma shows the same image flipped; a different picture or a different crop → export each node.
 - full-bleed background images → JPG `scale: 2` (needed for 2560 px screens).
+- before and after exporting a photo: SKILL.md step 3 → Photo checklist (hidden layers on every artboard, radius 0, clipping parents, look at the file, its real size).
 - alt text: look at the image and describe it (`"Latte with heart art on a wooden table"`); decorative → `alt=""`. Never a placeholder marker in `alt`.
 - an asset re-exported in another format (JPG → PNG for transparency) → delete the old file; no unused files in `public/images/<id>/`.
 

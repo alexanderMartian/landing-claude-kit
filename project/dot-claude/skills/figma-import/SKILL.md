@@ -93,16 +93,28 @@ Not exported by the Bridge — check the reference image or ask the user: text c
 ## 3. Pull the section (once per artboard)
 Steps 1–3 below run for the primary artboard into `design/`, then for every extra artboard that has this section into `design/<W>/` (same file names). Extra-artboard rules:
 - **Same keys:** an element that exists on several artboards keeps one `data-spec` key in every spec (it is one element in the code). An element only that artboard has (a burger button) gets its own key; an element that artboard hides is left out of its spec.
-- **Assets** are exported once, from the primary artboard. The same picture in another crop → the same file (crop with `object-position`); a different picture → its own file with a `-<W>` suffix (`hero-375.jpg`).
+- **Assets** are exported once, from the primary artboard. The same picture in another crop → the same file (crop with `object-position`); a different picture → its own file with a `-<W>` suffix (`hero-375.jpg`). The same picture whose crop on that artboard `object-position` can't reproduce (other aspect, the horizon or the subject in another place) → also its own `-<W>` file, exported from that artboard's frame.
 - **Texts** come from the primary artboard. A text that differs on another artboard (a shortened heading) → ask: one field in `content/site.ts`, or a second field for that width.
 - `frame.pageWidth` / `frame.x` follow the same rules, with the artboard's width as the page width.
 
 1. `get_node` with the section's node id. If the response is huge (≈150+ nodes), call `get_node` per direct child instead.
    - **Repeated section** (same structure as a section already built, e.g. a second product carousel): don't run steps 4–5 again. Read only the heading and text nodes, reuse the component, add the data, copy the spec with new keys/node ids, check. Any change to the shared component → agree with the user, then re-check every section that uses it.
+   - **Design-file traps** — look for them in the `get_node` output of every artboard and list the ones found in one message (what, where, what to change in Figma); they make the spec wrong, not the code:
+     - a child wider or taller than a parent with `clipsContent: true` → Figma silently cuts it (an "about" text 320 wide in a 197 column; a field whose arrow falls outside). Ask the user to set the child to Fill container in the copy;
+     - a TEXT with `textAutoResize: NONE` whose `h` > lines × round(line height) → empty lines in the box, every position below is off (130 vs 104). Ask for Auto height on that text layer;
+     - a frame without auto layout (`layoutMode` absent) holding centred content: hiding a child re-centres the content instead of shrinking the frame. Before anything in it is hidden, ask for auto layout or a new fixed height;
+     - Figma rounds a text box width up (130.03 → 131): a text `w` 1 px wider than ours is not a difference.
+   - **After the user changes something in Figma**, call `get_node` again and compare the property that had to change before you go on — never trust "done". Not changed → say exactly where to click (Auto height lives on the TEXT layer: Design → Text → Resizing, not on its frame).
+   - **An element removed from the site** (a button, a block, a nav item) → ask the user to hide it in the Figma copy on every artboard too, then re-read the section and `page.json`: auto layout closed the gap, the heights hug. Otherwise every overlay and every section below it stays off.
 2. `save_screenshots` (Bridge never overwrites files — delete the old file first; re-pull: see Re-pull):
    - reference: `{ nodeId: <section>, outputPath: "design/<id>.png", format: "PNG", scale: 1 }` (extra artboard: `"design/<W>/<id>.png"`)
    - photos → `public/images/<id>/<name>.jpg` (`format: "JPG"`, `scale: 2`); logos and illustrations → `.svg` (`format: "SVG"`). Generic icons → `lucide-react` instead of exporting. Kebab-case names.
    - Re-exported an asset in another format → delete the old file before the commit.
+   - **Photo checklist** (photo, background, any raster under text). Bridge is read-only, so the user changes Figma — ask once, per artboard that has its own file:
+     1. before: hide every layer drawn over the photo — texts, chips, buttons, play icons, scrim / tint fills — **on every artboard you export from** (on Hofmann the 768 / 390 frames kept the CTA text and buttons); set Corner radius to 0 on the image and its frames (radius comes from CSS; otherwise white corners); check `clipsContent` on the parents up to the artboard (a clipping track cut gallery photos 4–6 to empty frames);
+     2. after: open the exported file and look at it — only the picture, no text, chips, scrim, white corners, empty area. Take the size from the file itself: Bridge reports 1x width / height even for `scale: 2`. Put that size into `width` / `height` of the image;
+     3. last: tell the user to show the hidden layers and restore the radius.
+   - **Re-export under the same name:** delete the old file first (Bridge doesn't overwrite). The dev server keeps the old picture: ask the user to stop `pnpm dev`, clear `.next\dev\cache\images` (you may not delete it) and start it again — clearing alone is not enough, the image optimizer keeps the old source in memory.
 3. Write `design/<id>.spec.json` (extra artboard: `design/<W>/<id>.spec.json`) — 6–15 elements that define the look (section box, headings, one body text, buttons, one representative card, media, auto-layout containers):
 ```json
 {
@@ -229,7 +241,7 @@ Next: /clear, then /figma-import <next section> (or /landing)
 ```
 
 ## Stop and ask when
-Bridge not reachable · font not on Google Fonts · a frame that may be another page of the site · an extra page's header / footer differs from the home page's · a page's design in another Figma file · flat design (no section frames) · section boundaries unclear · section frames overlap or a gap looks odd · a responsive choice hides or reorders content · frames close in width (< 10 %) or a frame that doesn't look like a page · an extra artboard's sections don't match the primary's 1:1 · a text differs between artboards · Vertical trim suspected (confirm in Figma) · a re-pull where the client changed the words of a section with `copyUpdated` · text glyphs really overflow their box in Figma (real design error: ask — exact visual match with a commented compensation, or honest spacing) · still mismatching after 3 iterations.
+Bridge not reachable · font not on Google Fonts · a frame that may be another page of the site · an extra page's header / footer differs from the home page's · a page's design in another Figma file · flat design (no section frames) · section boundaries unclear · section frames overlap or a gap looks odd · a responsive choice hides or reorders content · frames close in width (< 10 %) or a frame that doesn't look like a page · an extra artboard's sections don't match the primary's 1:1 · a text differs between artboards · a design-file trap in step 3 (clipped child, fixed text box with empty lines, a frame without auto layout) · an exported photo shows text, chips, a scrim, white corners or an empty area · a change the user made in Figma doesn't show in `get_node` · Vertical trim suspected (confirm in Figma) · a re-pull where the client changed the words of a section with `copyUpdated` · text glyphs really overflow their box in Figma (real design error: ask — exact visual match with a commented compensation, or honest spacing) · still mismatching after 3 iterations.
 
 ## Don't
 - Don't call `get_node` on the whole page, and don't re-pull a section unless its row says `re-pull (change N)`.
