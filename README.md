@@ -77,7 +77,7 @@ Inside `project/` (in a client project these files sit in the repo root, and `do
 | `dot-claude/skills/landing/references/packages.md` | the Fiverr packages: prices, what each includes, feature-switch defaults, extras |
 | `dot-claude/skills/_shared/references/` | breakpoints and responsive patterns, read by both import skills |
 | `dot-claude/agents/` | three agents: `visual-qa`, `landing-auditor`, `code-reviewer` ([Agents](#agents)) |
-| `dot-claude/settings.json` | what Claude may run without asking (check scripts, lint, read-only git, Figma read tools) and what it may never run (every Figma tool that changes the file) |
+| `dot-claude/settings.json` | what Claude may run without asking (check scripts, lint, read-only git, Figma read tools), what it asks about every time (four Figma tools: hide / show layers, corner radius and size, text Auto height, auto layout Fill / Hug — used only after your yes, logged and restored, `figma-import` → Figma changes) and what it may never run (every other Figma tool that changes the file) |
 | `scripts/` | check scripts used by several skills and agents ([Scripts](#scripts)) |
 | `.gitattributes` | line endings: LF in every text file, on every OS |
 

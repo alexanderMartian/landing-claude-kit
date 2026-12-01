@@ -103,6 +103,7 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
 | 44 | `ink-compare` у kit + `design-compare --measure` | ⬜ | `D:\ClaudeSettings\kit-inbox\ink-compare.mjs` (Hofmann): контур літер PNG Figma проти сайту, «зсув блоку» окремо від «зсуву літер»; узагальнити — тексти зі `texts` у spec і ключів `data-spec`, накладати PNG на тло секції (прозорий PNG давав +1 px), `--lines`, `--el` для SVG; шум — текст на фото, дублікати. figma-import крок 6/7: прогін для дрібного тексту на кожному артборді. `design-compare --measure` на лінії A — показувати й значення Figma |
 | 45 | Starter: компоненти з Hofmann | ⬜ | власні файли starter'а — комітами напряму: `components/ui/sheet.tsx`; `cn()` через `extendTailwindMerge` (власні `text-*` у групі font-size, інакше `cn` викидає розмір поруч з кольором) + список заповнює крок Tokens; `MessengerLift` (кнопка месенджера піднімається над нижнім рядком футера). У kit'і — згадка в `project/CLAUDE.md` / figma-import; після `shadcn add` перевіряти `package.json` (додав пакет `cn`) |
 | 46 | Документація: пастки середовища | ⬜ | README / troubleshooting: Node 26 + npm 11 → Bridge «Class extends value undefined» → Node 24 (nvm); кеш картинок Next 16 — `.next\dev\cache\images` (агенту видаляти заборонено — робить користувач); оптимізатор тримає старий оригінал замінної картинки в пам'яті → перезапуск + очищення кешу; Turbopack перестає перезбирати `globals.css` → звірити віддаваний CSS із файлом, перезапуск; звідки взялася неіснуюча `/new-landing` |
+| 48 | figma-import: зміни у Figma самим агентом — за «так» | ✅ 2026-12-01 | `settings.json`: `set_node_visibility`, `set_node_properties`, `set_text_properties`, `set_auto_layout` → `ask`, решта `set_*` заборонені поіменно; figma-import → Tools → «Figma changes»: таблиця змін і питання «Зробити самому?», версія у Figma перед першою зміною, тестова зміна + повернення, лише 4 види змін, журнал `.qa/figma-changes.json` (temporary / permanent), повернення й перечитування після експорту; README. Перевірити на першому запуску: назви параметрів інструментів і чи `ask` питає в режимі auto |
 | 47 | Плавні розміри без смуги прокрутки (`vw` → `cqi`) | ⏸ | з Hofmann: у Chrome на Windows `vw` включає смугу прокрутки 15 px → при сторінці 768 шрифти рахуються від 783 (wordmark 106.05 замість 104), зсув секцій до +21 px; section-check / ink-compare без смуги цього не бачать. Чекає: виправлення й перевірки в Hofmann (`container-type: inline-size` + `cqi`; fixed-хедер, меню, кнопка месенджера не ламаються) → тоді формула в `breakpoints.md` + прогін section-check зі смугою |
 
 ### Рекомендований порядок (2026-11-30)
@@ -147,10 +148,7 @@ v1 (`D:\ClaudeSettings\landing-claude-kit`) лишається недоторк�
 - ⬜ **Поза kit'ом**: Figma MCP Bridge не віддає `leadingTrim` у `get_node` → issue / PR у
   gethopp/figma-mcp-bridge. `run_script` міг би його прочитати, але вміє й редагувати — лишається забороненим.
   (`textAutoResize` Bridge 0.0.25 вже віддає — Hofmann, 2026-11-30.)
-- ⬜ **Приховування шарів перед експортом через Bridge** (Hofmann, 2026-11-30). Зараз користувач ховає шари поверх
-  фото, ставить радіус 0 і повертає все сам — і забуває артборди. Задум: агент робить це сам — лише з дозволом
-  (`ask` у settings.json), з журналом змін і обов'язковим поверненням. Спершу: точні назви інструментів запису
-  Bridge (`/mcp`), бо зараз `set_*` / `run_script` заборонені. Коли: наступний проєкт з фото під текстом.
+- ✅ **Приховування шарів перед експортом через Bridge** → картка №48 (2026-12-01).
 
 ## Прийняті рішення (чинні)
 

@@ -23,8 +23,20 @@
       "Bash(git rev-parse *)",
       "Bash(find public *)"
     ],
+    "ask": [
+      "mcp__figma-bridge__set_node_visibility",
+      "mcp__figma-bridge__set_node_properties",
+      "mcp__figma-bridge__set_text_properties",
+      "mcp__figma-bridge__set_auto_layout"
+    ],
     "deny": [
-      "mcp__figma-bridge__set_*",
+      "mcp__figma-bridge__set_text_content",
+      "mcp__figma-bridge__set_solid_fill",
+      "mcp__figma-bridge__set_gradient_fill",
+      "mcp__figma-bridge__set_effects",
+      "mcp__figma-bridge__set_stroke_properties",
+      "mcp__figma-bridge__set_selection",
+      "mcp__figma-bridge__set_timeline_duration",
       "mcp__figma-bridge__create_*",
       "mcp__figma-bridge__delete_*",
       "mcp__figma-bridge__duplicate_*",

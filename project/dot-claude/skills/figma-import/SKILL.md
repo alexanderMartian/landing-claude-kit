@@ -22,7 +22,7 @@ call for an extra page gets `--route <slug>`, and its sections are rendered in `
 `app/page.tsx`. Header and footer are shared — built once, from the home page (step 1.7). Section ids are unique
 across the whole site. All pages come from the one Figma file of `Figma file:`.
 
-## Tools (MCP server `figma-bridge`, read-only)
+## Tools (MCP server `figma-bridge`, read; four write tools only on request)
 | Need | Tool |
 |---|---|
 | Is the plugin connected | `list_files` |
@@ -30,8 +30,30 @@ across the whole site. All pages come from the one Figma file of `Figma file:`.
 | Full tree of one section | `get_node` with the section node id |
 | Tokens | `get_variable_defs`, `get_styles` |
 | Reference image, assets → files | `save_screenshots` |
+| Figma changes on request (Figma changes below) | `set_node_visibility`, `set_node_properties`, `set_text_properties`, `set_auto_layout` |
 
-Edit tools and `run_script` are denied in `.claude/settings.json` — never try to change the Figma file.
+Every other edit tool and `run_script` is denied in `.claude/settings.json`; the four above are `ask` — Claude Code
+asks before each call.
+
+### Figma changes (only after the user says yes)
+The Figma checklists below (Photo checklist, Design-file traps, an element removed from the site) are changes in the
+user's copy. Default: the user makes them. You may make them yourself only like this:
+1. **Offer.** Show one table — artboard · layer (name + node id) · property · now → after · temporary (restored after
+   the export) or permanent (a fix of the copy) — and ask «Зробити це в Figma самому?». No answer or «ні» → the
+   user does it by hand, as before.
+2. **First time in a project:** ask the user to save a version in Figma (`Ctrl+Alt+S` → Save to version history) and
+   wait for «далі». Read each tool's description in the Bridge server once and make one test change + restore on
+   one layer before the batch.
+3. **Allowed:** visibility of layers over a photo; corner radius of an image and its frames; text Auto height
+   (Resizing); Fill / Hug of a child in auto layout. Never move, delete, rename, restyle or rewrite anything,
+   never touch another file or frames outside the listed ones.
+4. **Log before calling:** append every change to `.qa/figma-changes.json` — `{ "nodeId", "artboard", "property",
+   "before", "after", "kind": "temporary" | "permanent", "done": false }`. `set_node_visibility` returns the
+   previous values — keep them as `before`.
+5. **After the export:** restore every `temporary` entry to `before`, then `get_node` each changed layer and compare
+   with `before`. Anything not restored → stop and tell the user which layer to fix by hand. Mark entries `done`.
+   `permanent` entries stay; re-read the section and `page.json` as after a user change.
+6. Report the changes in one line («Figma: сховано 6 шарів на 3 артбордах, повернуто; Auto height — about 768»).
 Not exported by the Bridge — check the reference image or ask the user: text case (UPPERCASE), Vertical trim (`leadingTrim`), child fill/hug sizing. Check `blendMode` on image nodes when it is present (`MULTIPLY` → `mix-blend-multiply`).
 
 ## 0. Preconditions — check, stop with a short Ukrainian message if any fails
@@ -99,7 +121,7 @@ Steps 1–3 below run for the primary artboard into `design/`, then for every ex
 
 1. `get_node` with the section's node id. If the response is huge (≈150+ nodes), call `get_node` per direct child instead.
    - **Repeated section** (same structure as a section already built, e.g. a second product carousel): don't run steps 4–5 again. Read only the heading and text nodes, reuse the component, add the data, copy the spec with new keys/node ids, check. Any change to the shared component → agree with the user, then re-check every section that uses it.
-   - **Design-file traps** — look for them in the `get_node` output of every artboard and list the ones found in one message (what, where, what to change in Figma); they make the spec wrong, not the code:
+   - **Design-file traps** — look for them in the `get_node` output of every artboard and list the ones found in one message (what, where, what to change in Figma — the user, or you after their yes: Tools → Figma changes, `permanent`); they make the spec wrong, not the code:
      - a child wider or taller than a parent with `clipsContent: true` → Figma silently cuts it (an "about" text 320 wide in a 197 column; a field whose arrow falls outside). Ask the user to set the child to Fill container in the copy;
      - a TEXT with `textAutoResize: NONE` whose `h` > lines × round(line height) → empty lines in the box, every position below is off (130 vs 104). Ask for Auto height on that text layer;
      - a frame without auto layout (`layoutMode` absent) holding centred content: hiding a child re-centres the content instead of shrinking the frame. Before anything in it is hidden, ask for auto layout or a new fixed height;
@@ -110,10 +132,10 @@ Steps 1–3 below run for the primary artboard into `design/`, then for every ex
    - reference: `{ nodeId: <section>, outputPath: "design/<id>.png", format: "PNG", scale: 1 }` (extra artboard: `"design/<W>/<id>.png"`)
    - photos → `public/images/<id>/<name>.jpg` (`format: "JPG"`, `scale: 2`); logos and illustrations → `.svg` (`format: "SVG"`). Generic icons → `lucide-react` instead of exporting. Kebab-case names.
    - Re-exported an asset in another format → delete the old file before the commit.
-   - **Photo checklist** (photo, background, any raster under text). Bridge is read-only, so the user changes Figma — ask once, per artboard that has its own file:
+   - **Photo checklist** (photo, background, any raster under text). The user changes Figma, or you do it after their yes (Tools → Figma changes) — ask once, per artboard that has its own file:
      1. before: hide every layer drawn over the photo — texts, chips, buttons, play icons, scrim / tint fills — **on every artboard you export from** (on Hofmann the 768 / 390 frames kept the CTA text and buttons); set Corner radius to 0 on the image and its frames (radius comes from CSS; otherwise white corners); check `clipsContent` on the parents up to the artboard (a clipping track cut gallery photos 4–6 to empty frames);
      2. after: open the exported file and look at it — only the picture, no text, chips, scrim, white corners, empty area. Take the size from the file itself: Bridge reports 1x width / height even for `scale: 2`. Put that size into `width` / `height` of the image;
-     3. last: tell the user to show the hidden layers and restore the radius.
+     3. last: the hidden layers are shown and the radius restored — by the user, or by you from the log.
    - **Re-export under the same name:** delete the old file first (Bridge doesn't overwrite). The dev server keeps the old picture: ask the user to stop `pnpm dev`, clear `.next\dev\cache\images` (you may not delete it) and start it again — clearing alone is not enough, the image optimizer keeps the old source in memory.
 3. Write `design/<id>.spec.json` (extra artboard: `design/<W>/<id>.spec.json`) — 6–15 elements that define the look (section box, headings, one body text, buttons, one representative card, media, auto-layout containers):
 ```json
@@ -245,6 +267,7 @@ Bridge not reachable · font not on Google Fonts · a frame that may be another 
 
 ## Don't
 - Don't call `get_node` on the whole page, and don't re-pull a section unless its row says `re-pull (change N)`.
+- Don't change the Figma file without the user's yes, beyond the four allowed changes, or without the log (Tools → Figma changes); never leave a `temporary` change unrestored.
 - Don't edit spec values, `scripts/` or `.claude/` to pass a check (principle 6).
 - Don't put `h-*`, `max-h-*` + `overflow-hidden` or `line-clamp` on text to make it fit — even if the Figma frame has `clipsContent: true`.
 - Don't render `[PLACEHOLDER …]` or invented copy ("Customer Name", "Role") — design texts verbatim, markers in code comments.
