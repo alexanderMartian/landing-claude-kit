@@ -5,6 +5,10 @@
  * The kit on disk (this repo's `project/`) is the original; landing-starter on GitHub carries a copy of it.
  * This script makes the copy equal to the original: it reports added / changed / removed files and writes them.
  * It never touches the starter's own code (app/, components/, lib/, configs) — only the kit files below.
+ * A client project (an order made from the template — its CLAUDE.md no longer starts with the template's
+ * "# Project: <CLIENT NAME> landing", or its package has another name): CLAUDE.md is never written — it holds the
+ * order's status table and Decisions. The report lists the template lines (from "## Stack" on) it lacks, in full,
+ * to be merged by hand (card 49, Hofmann: the plain copy would have wiped them).
  *
  * Usage (from anywhere):
  *   node <kit>/tools/sync-starter.mjs <path-to-starter-clone>          show the report and sync
@@ -59,6 +63,14 @@ try {
 } catch {
   /* reported below */
 }
+// A client project (an order made from the template) vs the template itself. The package name is not enough —
+// an order keeps "landing-starter" (Hofmann did). A filled CLAUDE.md is: the template's first line is the
+// placeholder "# Project: <CLIENT NAME> landing", an order has its real name there.
+const TEMPLATE_HEAD = "# Project: <CLIENT NAME> landing";
+const targetClaude = path.join(TARGET, "CLAUDE.md");
+const clientProject =
+  (pkgName && pkgName !== "landing-starter") ||
+  (fs.existsSync(targetClaude) && fs.readFileSync(targetClaude, "utf8").split(/\r?\n/, 1)[0].trim() !== TEMPLATE_HEAD);
 
 // ---- helpers ----
 const rel = (p) => p.split(path.sep).join("/");
@@ -80,7 +92,24 @@ const same = (a, b) => a.equals(b) || norm(a) === norm(b);
 // ---- plan ----
 const plan = []; // { action: "add" | "change" | "remove", to, from? }
 let unchanged = 0;
+// A client project's CLAUDE.md holds its status table, Decisions and filled Project status: never overwrite it.
+// Instead list the template lines (from ## Stack on — the part above is per-project) that it doesn't contain,
+// to be merged by hand (Claude with Edit).
+let toMerge = [];
 for (const r of RULES) {
+  if (r.kind === "file" && r.to === "CLAUDE.md" && clientProject) {
+    const src = path.join(KIT, r.from);
+    const text = (f) => fs.readFileSync(f, "utf8").replace(/\r\n/g, "\n"); // utf8: lines are printed (— must stay —)
+    const own = new Set(fs.existsSync(targetClaude) ? text(targetClaude).split("\n").map((l) => l.trim()) : []);
+    let section = "";
+    let started = false;
+    for (const line of text(src).split("\n")) {
+      if (line.startsWith("## ")) { section = line.slice(3).trim(); if (section === "Stack") started = true; }
+      if (!started || !line.trim() || line.startsWith("#") || own.has(line.trim())) continue;
+      toMerge.push({ section, line });
+    }
+    continue;
+  }
   if (r.kind === "file") {
     const src = path.join(KIT, r.from);
     const dst = path.join(TARGET, r.to);
@@ -110,15 +139,25 @@ for (const r of RULES) {
 
 // ---- report ----
 console.log(`Kit:     ${KIT}`);
-console.log(`Starter: ${TARGET}${pkgName && pkgName !== "landing-starter" ? `  (package "${pkgName}" — a client project, not the template)` : ""}`);
+console.log(`Starter: ${TARGET}${clientProject ? "  (a client project, not the template — its CLAUDE.md is never overwritten)" : ""}`);
 const mark = { add: "+ added  ", change: "~ changed", remove: "- removed" };
 for (const p of plan.sort((a, b) => a.to.localeCompare(b.to))) console.log(`  ${mark[p.action]}  ${p.to}`);
+if (toMerge.length) {
+  console.log(`  ! CLAUDE.md  ${toMerge.length} template line(s) missing — merge by hand (ask Claude to add them with Edit;`);
+  console.log(`               an old version of a changed line stays in the file — replace it):`);
+  let last = "";
+  for (const m of toMerge) {
+    if (m.section !== last) console.log(`      [${m.section}]`);
+    last = m.section;
+    console.log(`      ${m.line}`); // in full: Claude copies it into the project's CLAUDE.md
+  }
+}
 console.log(
-  `${plan.length === 0 ? "✓ in sync" : `${plan.length} file(s) differ`} · ${unchanged} unchanged` +
+  `${plan.length + toMerge.length === 0 ? "✓ in sync" : `${plan.length} file(s) differ${toMerge.length ? " · CLAUDE.md: lines to merge" : ""}`} · ${unchanged} unchanged` +
     (check ? " · --check: nothing written" : ""),
 );
 
-if (check) process.exit(plan.length === 0 ? 0 : 1);
+if (check) process.exit(plan.length + toMerge.length === 0 ? 0 : 1);
 
 // ---- apply ----
 for (const p of plan) {

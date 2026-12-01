@@ -120,8 +120,22 @@ Run the same command, but point it to the order's folder:
 node D:\ClaudeSettings\landing-claude-kit-2\tools\sync-starter.mjs D:\Projects\coffee-landing --check
 ```
 
-The header shows `a client project, not the template` — that is just a reminder. Look at the report first:
-update a running order only when you need the fix there. Finished orders: don't touch.
+The header shows `a client project, not the template`. Look at the report first: update a running order only when
+you need the fix there. Finished orders: don't touch.
+
+In an order the script **never writes `CLAUDE.md`** — it holds the order's Project status, section table and
+Decisions. Instead the report ends with `! CLAUDE.md  N template line(s) missing` and lists those lines in full,
+under their section (`[Commands]`, `[Conventions]`…). Then:
+
+1. `git status` in the order is clean → run the command without `--check` (copies the other files).
+2. Paste the listed lines to Claude in the order: "add these template lines to CLAUDE.md with Edit, in their
+   sections; where an older version of the same line is there, replace it; touch nothing else".
+3. Claude shows `git diff`, commits `chore(kit): sync from landing-claude-kit@<hash>` after your yes.
+4. Before the next Figma work in that order: `/exit` → `claude --continue` (new permissions and skill rules load at
+   start).
+
+The order is detected by its `CLAUDE.md` (first line is no longer `# Project: <CLIENT NAME> landing`), not only by
+the package name — an order keeps `"name": "landing-starter"` from the template.
 
 ## In a Claude chat session (no local terminal)
 
