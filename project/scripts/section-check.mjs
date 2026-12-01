@@ -36,6 +36,10 @@
 // Page mode: at every artboard width every built section must start at that artboard's y (±2 px); at other widths
 // (rules from the nearest artboard's map) sections that have a gap in the design must not touch, and no section may
 // overlap the next one.
+// Whole pixels (line A only — `- Design source: figma` in CLAUDE.md): Figma draws every line and box on whole px.
+// At artboard widths a spec lineHeight must equal round(design) exactly (25.6 → 26), a section's height must be
+// whole (issue; fractional boxes inside are listed as info), and --page names the first section whose top or height
+// is fractional. Images are decoded before the shot; one still not painted is named and its pixel diff % not counted.
 // Output: a short text report + screenshots in .qa/sections/. Exit code 1 when anything is off.
 import { mkdirSync, readFileSync, existsSync, writeFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -78,6 +82,21 @@ if (route && !existsSync(DESIGN)) {
 }
 const base = flag("base") ?? "http://localhost:3000";
 const url = new URL(flag("path") ?? (route ? `/${route}` : "/"), base).toString();
+
+// ---------- design line: whole-pixel checks only on line A ----------
+// Figma lays out every text line and box on whole px; a fraction in our layout puts glyphs on another pixel row
+// (text "doubled" in a PerfectPixel overlay although every value is within tolerance). On line B the reference is
+// drawn by Chrome itself, so fractions there are the design — these checks stay off. Line = `- Design source:` in
+// CLAUDE.md (no line or no file → off).
+const lineA = (() => {
+  try {
+    return /^-\s*Design source:\s*figma\b/im.test(readFileSync("CLAUDE.md", "utf8"));
+  } catch {
+    return false;
+  }
+})();
+const isFrac = (v) => typeof v === "number" && Number.isFinite(v) && Math.abs(v - Math.round(v)) > 0.01;
+const fmtPx = (v) => (isFrac(v) ? v.toFixed(2) : String(Math.round(v)));
 
 // ---------- design files: primary artboard in design/, extra artboards in design/<W>/ ----------
 const readJson = (path, label) => {
@@ -250,6 +269,11 @@ async function preparePage(width) {
         Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; })))),
         new Promise((r) => setTimeout(r, 5000)),
       ]);
+      // loaded is not painted: wait for decoding too, or the screenshot may show an empty box
+      await Promise.race([
+        Promise.all(imgs.map((i) => (i.decode ? i.decode().catch(() => null) : null))),
+        new Promise((r) => setTimeout(r, 3000)),
+      ]);
       window.scrollTo(0, 0);
     });
     await page.waitForTimeout(250);
@@ -270,6 +294,10 @@ async function preparePage(width) {
     await Promise.race([
       Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; })))),
       new Promise((r) => setTimeout(r, 5000)),
+    ]);
+    await Promise.race([
+      Promise.all(imgs.map((i) => (i.decode ? i.decode().catch(() => null) : null))),
+      new Promise((r) => setTimeout(r, 3000)),
     ]);
     window.scrollTo(0, 0);
   }, id);
@@ -293,6 +321,8 @@ async function measure(page, keys) {
         const row = s.display.includes("flex") && !s.flexDirection.startsWith("column");
         out[key] = {
           x: Math.round(r.left - sr.left), y: Math.round(r.top - sr.top), w: Math.round(r.width), h: Math.round(r.height),
+          // unrounded, for the whole-pixel check (line A): the section's own top on the page, others relative to it
+          rawY: key === sid ? r.top + window.scrollY : r.top - sr.top, rawH: r.height,
           fontSize: px(s.fontSize), lineHeight: px(s.lineHeight), fontWeight: Number(s.fontWeight),
           letterSpacing: s.letterSpacing === "normal" ? 0 : px(s.letterSpacing), fontFamily: s.fontFamily,
           color: window.__toHex(s.color), bg: window.__toHex(s.backgroundColor),
@@ -333,6 +363,15 @@ function compareSpec(specEls, measured, ab) {
       if (prop === "color" || prop === "bg") ok = hexDist(String(exp).toLowerCase(), act) <= 3;
       else if (prop === "fontFamily") ok = sameFamily(act, exp);
       else if (prop === "fontWeight") ok = Number(exp) === act;
+      else if (prop === "lineHeight" && lineA && typeof act === "number") {
+        // Figma draws a line on whole px (25.6 → 26): ours must be exactly that, not within ±1
+        const whole = Math.round(Number(exp));
+        if (Math.abs(act - whole) > 0.01) {
+          fails.push(`${key} lineHeight: ours ${act} ≠ design ${whole} (Figma ${exp} drawn as whole px)${isFrac(act) ? " → round(<ratio>em, 1px)" : ""}`);
+          continue;
+        }
+        ok = true;
+      }
       else if (prop in TOL) ok = typeof act === "number" && Math.abs(act - Number(exp)) <= TOL[prop];
       else { fails.push(`${key} ${prop}: unknown property in spec — fix the spelling (not checked)`); continue; } // typo guard: a silent skip would look like a passed check
       if (!ok) fails.push(`${key} ${prop}: ours ${act} ≠ design ${exp}${prop === "h" ? heightHint(got, Number(exp)) : ""}`);
@@ -721,7 +760,10 @@ async function pagePositions(page, ids) {
       const el = document.getElementById(sid);
       if (!el) { out[sid] = null; continue; }
       const r = el.getBoundingClientRect();
-      out[sid] = { top: Math.round(r.top + window.scrollY), bottom: Math.round(r.bottom + window.scrollY), h: Math.round(r.height) };
+      out[sid] = {
+        top: Math.round(r.top + window.scrollY), bottom: Math.round(r.bottom + window.scrollY), h: Math.round(r.height),
+        rawTop: r.top + window.scrollY, rawH: r.height,
+      };
     }
     return out;
   }, ids);
@@ -756,10 +798,21 @@ async function runPage() {
       const rows = [];
       for (const s of built) {
         const d = pos[s.id].top - Number(s.y);
-        rows.push(`${s.id} ${pos[s.id].top}/${s.y}${Math.abs(d) > TOLP ? ` (${d > 0 ? "+" : ""}${d})` : ""}`);
+        rows.push(`${s.id} ${lineA ? fmtPx(pos[s.id].rawTop) : pos[s.id].top}/${s.y}${Math.abs(d) > TOLP ? ` (${d > 0 ? "+" : ""}${d})` : ""}`);
         if (Math.abs(d) > TOLP && !firstOff) firstOff = { s, d };
       }
       lines.unshift(`   y ours/design: ${rows.join(" · ")}`);
+      if (lineA) {
+        // Whole pixels: name the section where the fraction starts — its own height, or the gap before it.
+        const start = built.find((s) => isFrac(pos[s.id].rawH) || isFrac(pos[s.id].rawTop));
+        if (start) {
+          const p = pos[start.id];
+          const where = isFrac(p.rawTop)
+            ? `${start.id} top ${fmtPx(p.rawTop)} (design ${start.y}) — the gap before ${start.id} (or an overlay / section not in the map above it)`
+            : `${start.id} height ${fmtPx(p.rawH)} (design ${start.height}) — inside ${start.id}`;
+          lines.push(`   - not whole px from ${start.id}: ${where}; every section below sits on a fraction (glyphs move to another pixel row). Look for an unrounded line height, spacing clamp() or media ratio (breakpoints.md → Whole pixels)`);
+        }
+      }
       if (firstOff) {
         const i = built.indexOf(firstOff.s);
         const prev = built[i - 1];
@@ -818,6 +871,19 @@ for (const width of widths) {
     continue;
   }
   const shot = join(OUT, `${id}-${width}.png`);
+  // Visible images that are not painted yet: wait once more, then name them — their pixel diff % is not reliable.
+  const unpainted = () =>
+    page.evaluate((sid) => {
+      const el = document.getElementById(sid);
+      return [...el.querySelectorAll("img")]
+        .filter((i) => window.__visible(i) && (!i.complete || i.naturalWidth === 0))
+        .map((i) => decodeURIComponent((i.currentSrc || i.src).split("/").pop().split("?")[0] || i.alt || "img").slice(0, 40));
+    }, id);
+  let notPainted = await unpainted();
+  if (notPainted.length) {
+    await page.waitForTimeout(1500);
+    notPainted = await unpainted();
+  }
   const buf = await section.screenshot({ path: shot });
   const lines = [];
 
@@ -831,6 +897,24 @@ for (const width of widths) {
       for (const f of fails.slice(0, 12)) lines.push(`   - ${f}`);
       if (fails.length > 12) lines.push(`   … and ${fails.length - 12} more`);
       total += fails.length;
+      if (lineA) {
+        // Whole pixels: a fractional height of the section = an issue (the drift starts inside it);
+        // fractional boxes inside are listed as info — a centred item may sit on .5 in Figma too.
+        const own = m[id] ?? (await measure(page, [id]))[id];
+        // A fractional top comes from a section above — info here, the issue belongs to --page.
+        const sec = [];
+        if (own && isFrac(own.rawH)) sec.push(`height ${fmtPx(own.rawH)}`);
+        if (own && isFrac(own.rawY)) lines.push(`   section top ${fmtPx(own.rawY)} is not whole px — the fraction comes from above: run --page`);
+        const inner = keys
+          .filter((k) => k !== id && m[k])
+          .flatMap((k) => [isFrac(m[k].rawY) ? `${k} y ${fmtPx(m[k].rawY)}` : null, isFrac(m[k].rawH) ? `${k} h ${fmtPx(m[k].rawH)}` : null])
+          .filter(Boolean);
+        if (sec.length) {
+          lines.push(`   - not whole px: ${id} ${sec.join(", ")} — Figma draws whole px; look for an unrounded line height, spacing clamp() or media ratio (breakpoints.md → Whole pixels)`);
+          total++;
+        }
+        if (inner.length) lines.push(`   fractional inside (whole in Figma? same causes): ${inner.slice(0, 8).join(" · ")}${inner.length > 8 ? ` … +${inner.length - 8}` : ""}`);
+      }
     }
     if (copyUpdated) {
       // /client-copy rewrote this section's rendered texts on purpose (the mark is set in step 4 of that skill):
@@ -853,8 +937,12 @@ for (const width of widths) {
       if (d.transparentPct > 20) lines.push(`   reference is ${d.transparentPct.toFixed(0)}% transparent — only what Figma paints is compared`);
       if (d.zones.length)
         lines.push(`   red zones (x × y, relative to the frame): ${d.zones.map((z) => `${z.x1}–${z.x2} × ${z.y1}–${z.y2}`).join(" · ")}`);
+      if (notPainted.length)
+        lines.push(`   image not painted: ${notPainted.join(", ")} — the pixel diff % is not reliable (the photo is missing in the shot, not on the site); run the section again`);
       if (d.pct > DIFF_LIMIT) {
-        if (copyUpdated) {
+        if (notPainted.length) {
+          lines.push(`   pixel diff ${d.pct.toFixed(1)}% > ${DIFF_LIMIT}% — not counted: images not painted in the shot`);
+        } else if (copyUpdated) {
           lines.push(`   pixel diff ${d.pct.toFixed(1)}% > ${DIFF_LIMIT}% — info only (copy updated after design; red text areas are the new copy)`);
         } else {
           lines.push(`   - pixel diff ${d.pct.toFixed(1)}% > ${DIFF_LIMIT}%: open ${diffPath} and name what each red zone is before marking the section done`);
