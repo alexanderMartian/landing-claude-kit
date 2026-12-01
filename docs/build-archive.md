@@ -798,3 +798,12 @@ issue (стиль тексту); ±1 і різниця ширини — info (р
 малює Chrome). `--lines` (ширини рядків) не перенесено: разова діагностика, а різницю ширини видно в info.
 Дві правки зроблено командою оболонки замість Edit (одна заміна рядка в section-check, коментар у
 design-compare) — зміст видно в diff коміту.
+
+## 2026-12-01 — №45 «Starter: компоненти з Hofmann»
+
+Перенесено з Hofmann у власний код landing-starter (коміт starter `34abb58`, не через kit-sync — ці файли не в
+`project/`): `sheet.tsx` як є (на Hofmann `shadcn add sheet` ще й поставив зайвий пакет `cn`); `cn()` через
+`extendTailwindMerge` з порожнім списком — назви `@utility text-*` різні в кожному проєкті, їх вписує figma-import
+крок 2 (на Hofmann `cn` викидав `text-caps-wide` поруч з кольором); `MessengerLift` + атрибути `data-messenger` /
+`data-messenger-avoid` (кнопка піднімається над нижнім рядком футера; без атрибута на сторінці — нічого не робить).
+Перевірено: `pnpm install --frozen-lockfile`, lint і typecheck стартера — OK.
