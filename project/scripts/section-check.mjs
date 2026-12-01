@@ -474,10 +474,19 @@ async function checkTexts(page, texts, ab) {
       };
       // For the glyph check: pictures in the section (img / video / canvas / url() backgrounds). A text over one
       // can't be separated from it by colour (a star on a night sky read as a letter; a chip over a photo).
-      const pics = [...section.querySelectorAll("*")]
-        .filter((e) => /^(IMG|VIDEO|CANVAS|PICTURE)$/.test(e.tagName) || /url\(/.test(getComputedStyle(e).backgroundImage))
-        .map((e) => e.getBoundingClientRect())
-        .filter((r) => r.width > 0 && r.height > 0);
+      const picEls = [...section.querySelectorAll("*")]
+        .filter((e) => /^(IMG|VIDEO|CANVAS|PICTURE)$/.test(e.tagName) || /url\(/.test(getComputedStyle(e).backgroundImage));
+      const pics = picEls.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+      // An opaque fill between the text and the picture (a gold button over a photo) hides the picture: such a text
+      // is checked as usual. Only boxes that don't hold a picture themselves count (else the section's own colour
+      // under its background photo would "cover" it).
+      const onSolidFill = (el) => {
+        for (let a = el; a && a !== section; a = a.parentElement) {
+          if (picEls.some((p) => a.contains(p))) break;
+          if (alphaOf(getComputedStyle(a).backgroundColor) >= 0.9) return true;
+        }
+        return false;
+      };
       const alphaOf = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c || ""); const p = m ? m[1].split(/[ ,/]+/).filter(Boolean) : []; return p.length > 3 ? parseFloat(p[3]) * (p[3].endsWith("%") ? 0.01 : 1) : 1; };
       const inkSkip = (el, r) => {
         const s = getComputedStyle(el);
@@ -485,7 +494,7 @@ async function checkTexts(page, texts, ab) {
         let op = alphaOf(s.color);
         for (let p = el; p && p !== document.body; p = p.parentElement) op *= Number(getComputedStyle(p).opacity);
         if (op < 0.35) return `faint text (opacity ${Math.round(op * 100)}%)`;
-        if (pics.some((q) => r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top)) return "text on an image";
+        if (!onSolidFill(el) && pics.some((q) => r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top)) return "text on an image";
         return null;
       };
       // Text leaves plus their parents: a text split into spans (logo "C" + "offee") is matched as a whole.
@@ -890,6 +899,8 @@ const normInk = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").
 async function inkReport(page, buf, ab, spec, textRes) {
   if (!spec || !existsSync(ab.png)) return [];
   const found = (textRes ?? []).filter((r) => r.raw && Math.abs(r.dx) <= TEXT_TOL && Math.abs(r.dy) <= TEXT_TOL);
+  // texts the text map already reports (off > 3 px) — named, so the counts below add up
+  const farOff = (textRes ?? []).filter((r) => r.raw && !(Math.abs(r.dx) <= TEXT_TOL && Math.abs(r.dy) <= TEXT_TOL)).map((r) => `"${r.text.slice(0, 30)}"`);
   const { bg, glyphs } = await page.evaluate(
     ({ sid, els, fx, fy }) => {
       const sec = document.getElementById(sid);
@@ -959,6 +970,7 @@ async function inkReport(page, buf, ab, spec, textRes) {
   if (wide.length) out.push(`   ink width differs ≥ 2 px (info — rendering on a long line, or a different wrap / digit): ${wide.slice(0, 6).join(", ")}`);
   if (acc.length) out.push(`   ink accepted (_inkAccepted in the spec): ${acc.join(", ")}`);
   if (skipped.length) out.push(`   ink skipped: ${skipped.slice(0, 6).join(", ")}${skipped.length > 6 ? ` … +${skipped.length - 6}` : ""}`);
+  if (farOff.length) out.push(`   ink not checked (already off > ${TEXT_TOL} px in the text map above): ${farOff.join(", ")}`);
   return out;
 }
 

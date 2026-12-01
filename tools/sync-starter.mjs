@@ -176,5 +176,9 @@ for (const p of plan) {
   }
 }
 if (plan.length) {
-  console.log("✓ synced. Next, in the starter clone: pnpm lint; pnpm typecheck; then commit and push.");
+  console.log(
+    clientProject
+      ? `✓ synced. Next, in the order: ${toMerge.length ? "merge the CLAUDE.md lines above (Claude, Edit); " : ""}pnpm lint; pnpm typecheck; commit "chore(kit): sync from landing-claude-kit@<kit commit>"; before Figma work restart Claude (claude --continue).`
+      : "✓ synced. Next, in the starter clone: pnpm lint; pnpm typecheck; then commit and push.",
+  );
 }
