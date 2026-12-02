@@ -488,7 +488,17 @@ async function checkTexts(page, texts, ab) {
         }
         return false;
       };
-      const alphaOf = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c || ""); const p = m ? m[1].split(/[ ,/]+/).filter(Boolean) : []; return p.length > 3 ? parseFloat(p[3]) * (p[3].endsWith("%") ? 0.01 : 1) : 1; };
+      // Alpha of any computed colour: rgba(r, g, b, a) and every modern form with " / a" — Tailwind 4 writes
+      // bg-black/50 as oklab(… / 0.5) (card 53: an oklab chip read as opaque). No alpha → 1, transparent → 0.
+      const alphaOf = (c) => {
+        const s = String(c || "").trim();
+        if (!s || s === "transparent") return s ? 0 : 1;
+        const pct = (v) => parseFloat(v) * (v.endsWith("%") ? 0.01 : 1);
+        let m = /\/\s*([\d.]+%?)\s*\)$/.exec(s);
+        if (m) return pct(m[1]);
+        m = /^rgba\(\s*[^,]+,[^,]+,[^,]+,\s*([\d.]+%?)\s*\)$/.exec(s);
+        return m ? pct(m[1]) : 1;
+      };
       const inkSkip = (el, r) => {
         const s = getComputedStyle(el);
         if (parseFloat(s.webkitTextStrokeWidth) > 0 || alphaOf(s.webkitTextFillColor) === 0) return "outlined text (stroke, no fill)";
