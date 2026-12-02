@@ -10,7 +10,7 @@
 | 1280 | laptop | `xl:` | desktop structure, fluid sizes still below design |
 | 1440 | large laptop | (`xl:`) | gutters ≥ 48 px — content must not touch edges |
 | 1920 | primary artboard (the design width, usually 1920) | `3xl:` | equals the design (spec + pixel diff) |
-| 2560 | 2K / QHD | above `3xl` | content stops at design width, backgrounds full-bleed |
+| 2560 | 2K / QHD | above `3xl` | by the `Wide:` switch — `grow`: sizes and the content column grew, lines ≤ ~75 characters; `center`: content stops at design width, backgrounds full-bleed (→ Above the widest artboard) |
 
 `2xl:` (1536) stays available for rare in-between fixes.
 
@@ -19,8 +19,8 @@ a targeted look at other phones: `node scripts/visual-check.mjs --widths 375,390
 
 Every extra artboard (`design/<W>/` — a mobile / tablet frame, or a width an adaptive HTML reference was measured
 at) is checked by numbers too: the checked widths = this table + the artboard widths. A design wider than 1920 (2560)
-is simply the primary artboard: its values land on its own breakpoint (`--breakpoint-4xl: 160rem`) and nothing grows
-above it.
+is simply the primary artboard: its values land on its own breakpoint (`--breakpoint-4xl: 160rem`); above it the
+`Wide:` switch decides (→ Above the widest artboard).
 
 ## Theme setup (`app/globals.css`, Tailwind v4)
 ```css
@@ -63,7 +63,91 @@ Tailwind v4 notes:
 - `--container-content` = width of the content column in the primary frame (frame width − left − right padding of the section's inner frame).
 - Gutters: 16 → 32 → 48 px (with extra artboards: the section's side padding in each artboard). At the design width the container is centered and the gutters are invisible, so it still matches the design.
 - Full-bleed media (hero background, wide images) sit outside the container; everything readable sits inside.
-- Above the widest artboard (usually 1920) nothing grows: fluid tokens stop at their max, the container stops at `max-w-content`. The 2560 check reports anything that stretched.
+- Above the widest artboard the `Wide:` switch decides: `center` — fluid tokens stop at their max, the container stops at `max-w-content` and the 2560 check reports anything that stretched; `grow` — the container and the sizes keep growing (next section).
+
+## Above the widest artboard (`Wide:` in `CLAUDE.md`)
+Figma shows the site only up to its widest artboard `W` (1440, 1920…). Wider screens are common (1920 on a 1440
+design, 2560 on any), so the kit offers two modes:
+- **`center`** — the design at `W` stays as is, centred; backgrounds go full-bleed. Simple; on 2560 the content
+  looks small (a 1440 design fills 56 % of the screen).
+- **`grow`** (default) — up to a limit `T` (2560) everything keeps growing a little: sizes by `+g` at `T`, the content
+  column faster, paragraphs keep their line length. Above `T` it stops and centres. At `W` and below nothing changes,
+  every artboard check stays exact. Google Material (window classes Large 1200–1600 / Extra-large ≥ 1600: "simply
+  scaling up … isn't always the best") and IBM Carbon (max 1584, removable) both grow the layout past the laptop,
+  but not the text endlessly — hence a limit and a cap on line length.
+
+The switch line: `Wide: center`, or `Wide: grow · <T> · +<g %>`. Intake writes `Wide: grow`; step 2 of
+`figma-import` / `html-import` completes it from `W`: `T` = 2560, `g` = 0.03125 % × (T − W) (the same growth per px
+for every design: W 1440 → +35 %, W 1920 → +20 %, W 1280 → +40 %). The user may set other numbers.
+
+### `grow`: the growth unit `--wpx`
+One unit = 1 px up to `W`, then grows linearly to `1 + g` px at `T`, then stops:
+```
+s     = g / (T − W)
+--wpx = clamp(1/16 rem, (1 − s·W)/16 rem + s·100 cqi, (1 + g)/16 rem)
+--breakpoint-wide = W/16 rem
+```
+| W · T · g | `--wpx` | `--breakpoint-wide` | at 1920 / 2560 |
+|---|---|---|---|
+| 1440 · 2560 · 35 % | `clamp(0.0625rem, 0.034375rem + 0.03125cqi, 0.084375rem)` | `90rem` | 1.15 / 1.35 px |
+| 1920 · 2560 · 20 % | `clamp(0.0625rem, 0.025rem + 0.03125cqi, 0.075rem)` | `120rem` | 1 / 1.2 px |
+`--wpx` goes into `:root` (the starter has `--wpx: 1px` there — `center` keeps it), `--breakpoint-wide` into `@theme`
+(it creates the `wide:` variant; a `W` that already is a breakpoint, e.g. `3xl` = 1920, still gets `wide` — sections
+read `wide:` the same way on every design). `cqi` is resolved inside the `@container` wrapper, as every fluid value.
+Zoom: part of `--wpx` is rem and the clamp ends are rem, so browser zoom and the font-size setting still scale it.
+
+### `grow`: what grows
+- **Type utilities** (`@utility text-*`): one more line, the size at `W` × `--wpx`; line heights stay
+  `round(<ratio>em, 1px)`, so they follow:
+  ```css
+  @utility text-h2 {
+    font-size: clamp(…);                                    /* artboard segments, as before */
+    @variant wide { font-size: calc(74 * var(--wpx)); }     /* 74 @1440 → 85 @1920 → 100 @2560 */
+  }
+  ```
+- **Local values in sections** (padding, gaps, offsets, icon sizes, radii): the starter's `*-grow-<V>` utilities, always
+  with `wide:`, `V` = the px value at `W`: `wide:pt-grow-140` = 140 @1440 → 161 @1920 → 189 @2560 (whole px).
+  Available: `pt pb pl pr px py mt gap gap-x gap-y top right bottom left w h size min-h max-w rounded` + `fs-grow-*`
+  (font size only). Fluid spacing tokens (`mt-section-*`, `py-section`, gutters) get `@variant wide { … calc(V *
+  var(--wpx)) … }` inside the utility, like type. Values ≤ 2 px (hairlines, 1 px strokes) stay fixed.
+- **The content column** (`--container-content`) grows faster than the unit — from `C` at `W` to `C_T` at `T`, one
+  more fluid segment (formula above, anchors (W, C) and (T, C_T)), whole px:
+  `--container-content: round(clamp(81rem, 8.357rem + 80.714cqi, 137.5rem), 1px)` (1296 @1440 → 2200 @2560).
+  Default `C_T` ≈ 0.86 × T, rounded to a round number (2200 at 2560; Hofmann), never less than `C × (1 + g)`. Gutters keep their `W` value as a
+  minimum (the container is centred, they only grow).
+
+### `grow`: three kinds of blocks (step 4 plan names one per block)
+| Kind | What | Above `W` |
+|---|---|---|
+| **full** | backgrounds, bands, marquees, full-bleed photos, carousels' track | the whole screen, as at `W` |
+| **feature** | the section's grid / split / card row, header row, footer grid | `max-w-content` (grows with the container); columns, cards and photos inside it grow with it |
+| **content** | paragraphs, lead texts, form fields | keep the line length of `W`: `wide:max-w-[min(<P/F>em, <N>ch)]` (P = box width at `W`, F = font size at `W`) — grows with the font, capped at ≈ 75 characters |
+The cap `N`: 75 characters per line (Baymard 50–75, WCAG 1.4.8 ≤ 80). `ch` = the width of "0", not of an average
+letter, so `N` depends on the font: Geist 1ch = 0.66em, a letter ≈ 0.45em → `50ch`; Instrument Serif → `56ch`;
+another font — measure once (`node scripts/design-compare.mjs --measure "<text>"` at 2560, characters ÷ width).
+A text with no box in the design (hug) or wider than 75 characters already at `W` → `min-[<W+1>px]:max-w-[48ch]`
+(from `W` + 1, not `wide:` — at `W` its box is the design's). `section-check` lists lines over 80 characters.
+
+### `grow`: the first screen
+A hero that grows with the width gets too tall for a 1920×1080 or 2560×1440 screen. Cap its media (or `min-h`) by
+the screen height, never below its `W` value:
+```
+wide:aspect-auto wide:h-[round(min(<ratio height>, max(100svh_-_<A>_*_var(--wpx), <H>px)), 1px)]
+```
+`<ratio height>` = its column width × h/w of the design, `A` = everything above and below it inside the first screen
+at `W` (header + paddings + rows, px), `H` = its height at `W`. `object-cover` crops a few %. A `justify-between`
+column next to it keeps the design's distribution.
+
+### `grow`: images and checks
+- `sizes` follow the grown slots (`sizes` can't read `--wpx`): a share of the screen (`50vw`) stays right; a fixed
+  px slot at `W` (`(min-width: 1440px) 440px`) → write its size at `T` (`594px`) or its vw share. Small fixed images
+  (avatars, logos) grow too: export 3× when the 2× file is narrower than its size at `T` × 2 (Hofmann avatar 52 → 70).
+- `section-check` above `W` (`Wide: grow`): widths that grew are info (expected), a text whose font size did not
+  grow is an issue (a type utility without its `wide` line; a text that must stay fixed gets `data-wide="fixed"`),
+  lines over 80 characters are an issue.
+- **Zoom (WCAG 1.4.4).** At 200 % a 2560 screen lays out at 1280 CSS px — below `W`, the design rules — so text grows
+  ~1.4×, not 2×. Accepted criterion: ≥ 1.4× at 200 %, ≥ 2× at ≤ 300 %. Check it once per project on the hero h1 and a
+  paragraph (DevTools zoom or `deviceScaleFactor`).
 
 ## Fluid size formula
 Two anchors — value `V1` at width `W1` (narrow end) and `V2` at `W2` (wide end), all in px:
@@ -103,7 +187,7 @@ With more than one design width — Figma mobile / tablet frames, or an adaptive
 exactly that artboard's.
 - **Anchors.** Every value gets one anchor per artboard: (artboard width, value from that artboard's spec). Between
   two neighbouring anchors use the formula above. Below the narrowest artboard the clamp holds its value (360 gets the
-  375 value); above the widest nothing grows.
+  375 value); above the widest — the `Wide:` switch (Above the widest artboard).
 - **Two artboards** (375 + 1920): one token, the formula with `W1` = 375 and `W2` = 1920.
 - **Three or more** (375 + 768 + 1920): one segment per pair of neighbours, switched at the lower artboard of the
   segment:

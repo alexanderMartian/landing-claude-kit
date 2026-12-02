@@ -31,7 +31,9 @@
 // artboard's png (transparent parts of the reference are not compared; red zones are listed; > 10% = issue).
 // Widths = the standard list + every artboard width (no duplicates); --widths replaces the whole list.
 // At every width it runs layout rules (overflow, small text, tap targets, overlaps, clipped text, upscaled images,
-// invisible blocks, uneven wrap of equal items); above the widest artboard it reports content that stretched. A text height mismatch that
+// invisible blocks, uneven wrap of equal items); above the widest artboard, by `- Wide:` in CLAUDE.md: center (or no
+// line) → content that stretched is an issue; grow → widths that grew are info, a spec text whose font size did not
+// grow with --wpx is an issue (skip one with data-wide="fixed"), lines over 80 characters are an issue. A text height mismatch that
 // matches the Figma "Vertical trim" signature or a 1.5 line height where the design has `normal` gets a hint.
 // Page mode: at every artboard width every built section must start at that artboard's y (±2 px); at other widths
 // (rules from the nearest artboard's map) sections that have a gap in the design must not touch, and no section may
@@ -103,6 +105,20 @@ const lineA = (() => {
     return false;
   }
 })();
+// Above the widest artboard: `- Wide: grow · <T> · +<g>%` in CLAUDE.md (breakpoints.md → Above the widest artboard).
+// grow → widths that grew are expected (info), a text whose font size did not grow is an issue, lines over 80
+// characters are an issue. center, or no line (projects before card 52) → content must not stretch (as before).
+const wideMode = (() => {
+  try {
+    const m = /^-\s*Wide:\s*(grow|center)\b([^\n]*)/im.exec(readFileSync("CLAUDE.md", "utf8"));
+    if (!m) return { grow: false };
+    const nums = /·\s*(\d{3,4})\s*·\s*\+?\s*([\d.]+)\s*%/.exec(m[2]);
+    return { grow: m[1].toLowerCase() === "grow", T: nums ? Number(nums[1]) : 2560, g: nums ? Number(nums[2]) / 100 : null };
+  } catch {
+    return { grow: false };
+  }
+})();
+const LINE_MAX = 80; // characters per line above the widest artboard (Baymard 50–75, WCAG 1.4.8 ≤ 80)
 const isFrac = (v) => typeof v === "number" && Number.isFinite(v) && Math.abs(v - Math.round(v)) > 0.01;
 const fmtPx = (v) => (isFrac(v) ? v.toFixed(2) : String(Math.round(v)));
 
@@ -1120,6 +1136,49 @@ if (pageMode) await runPage();
 // ---------- run ----------
 let total = 0;
 const atDesign = {}; // widths of spec elements at the primary artboard, for the "stretch" rule
+const fontAtDesign = {}; // font sizes of spec texts at the primary artboard, for the Wide: grow "did not grow" rule
+
+// Longest line of every text block in the section, in characters (word boxes grouped by line). Blocks = the nearest
+// non-inline ancestor of each text node; hidden and aria-hidden text skipped. Used above the widest artboard.
+async function lineLengths(page) {
+  return page.evaluate((sid) => {
+    const section = document.getElementById(sid);
+    const blocks = new Map();
+    const walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.textContent.trim()) continue;
+      let b = n.parentElement;
+      if (!b || b.closest('[aria-hidden="true"]') || !window.__visible(b)) continue;
+      while (b !== section && getComputedStyle(b).display.startsWith("inline")) b = b.parentElement;
+      if (!blocks.has(b)) blocks.set(b, []);
+      blocks.get(b).push(n);
+    }
+    const out = [];
+    for (const [b, nodes] of blocks) {
+      const lines = []; // { top, chars }
+      const lh = parseFloat(getComputedStyle(b).lineHeight) || parseFloat(getComputedStyle(b).fontSize) * 1.2;
+      let words = 0;
+      for (const n of nodes) {
+        for (const m of n.textContent.matchAll(/\S+/g)) {
+          if (++words > 3000) break;
+          const r = document.createRange();
+          r.setStart(n, m.index);
+          r.setEnd(n, m.index + m[0].length);
+          const rect = r.getClientRects()[0];
+          if (!rect || !rect.width) continue;
+          let line = lines.find((l) => Math.abs(l.top - rect.top) < lh / 2);
+          if (!line) lines.push((line = { top: rect.top, chars: -1 }));
+          line.chars += m[0].length + 1; // + the space before it (−1 start)
+        }
+      }
+      if (!lines.length) continue;
+      const max = Math.max(...lines.map((l) => l.chars));
+      const label = (b.dataset.spec || b.textContent.trim().slice(0, 28)).replace(/\s+/g, " ");
+      out.push({ label, max, lines: lines.length });
+    }
+    return out.sort((a, c) => c.max - a.max);
+  }, id);
+}
 const ruleHits = {}; // rule issue text -> widths where it occurred
 const abLabel = (a) =>
   `${a.viewport} (${a.dir}/${a.frameX || a.frameY || a.designWidth !== a.viewport ? `, frame ${a.designWidth}px at x${a.frameX} y${a.frameY}` : ""}${a.spec ? "" : ", no spec"})`;
@@ -1162,7 +1221,12 @@ for (const width of widths) {
     if (spec?.elements) {
       const keys = Object.keys(spec.elements);
       const m = await measure(page, keys);
-      if (ab.primary) for (const k of keys) if (m[k]) atDesign[k] = m[k].w;
+      if (ab.primary)
+        for (const k of keys)
+          if (m[k]) {
+            atDesign[k] = m[k].w;
+            if (m[k].isText) fontAtDesign[k] = m[k].fontSize;
+          }
       const { checks, fails } = compareSpec(spec.elements, m, ab);
       lines.push(`spec ${checks - fails.length}/${checks} OK`);
       for (const f of fails.slice(0, 12)) lines.push(`   - ${f}`);
@@ -1238,6 +1302,36 @@ for (const width of widths) {
         if (l.startsWith("   - ")) total++;
       }
     }
+  } else if (width > widest && wideMode.grow) {
+    // Wide: grow — expected growth factor of --wpx at this width (1 at W, 1 + g at T, then flat)
+    const g = wideMode.g ?? 0.0003125 * (wideMode.T - widest);
+    const f = 1 + (g * Math.min(width - widest, wideMode.T - widest)) / Math.max(1, wideMode.T - widest);
+    lines.push(`Wide: grow — --wpx ×${f.toFixed(3)} here (W ${widest} · T ${wideMode.T} · +${Math.round(g * 100)}%)`);
+    if (Object.keys(atDesign).length) {
+      const m = await measure(page, Object.keys(atDesign));
+      const ratios = Object.entries(atDesign).filter(([k, w]) => k !== id && m[k] && w > 0).map(([k, w]) => m[k].w / w);
+      if (ratios.length)
+        lines.push(`   widths ×${Math.min(...ratios).toFixed(2)}–×${Math.max(...ratios).toFixed(2)} of design (expected: content ≈ ×${f.toFixed(2)}, feature with the container, full = screen)`);
+      const fixedKeys = await page.evaluate(
+        (sid) => [...document.getElementById(sid).querySelectorAll('[data-wide="fixed"] [data-spec], [data-spec][data-wide="fixed"]')].map((e) => e.dataset.spec),
+        id,
+      );
+      if (f > 1.04) {
+        const flat = Object.entries(fontAtDesign)
+          .filter(([k, fs]) => !fixedKeys.includes(k) && m[k] && typeof fs === "number" && m[k].fontSize < fs * (1 + (f - 1) / 2))
+          .map(([k, fs]) => `${k} ${fs}→${m[k].fontSize}px (≈${Math.round(fs * f * 10) / 10})`);
+        if (flat.length) {
+          lines.push(`   - text did not grow: ${flat.slice(0, 5).join(", ")}${flat.length > 5 ? ` … +${flat.length - 5}` : ""} — its type utility needs the wide line, a local size wide:fs-grow-*; meant to stay → data-wide="fixed"`);
+          total++;
+        }
+      }
+    }
+    const ll = await lineLengths(page);
+    const long = ll.filter((b) => b.max > LINE_MAX);
+    if (long.length) {
+      lines.push(`   - lines over ${LINE_MAX} characters: ${long.slice(0, 4).map((b) => `"${b.label}" ${b.max}`).join(", ")} — content block: wide:max-w-[min(<P/F>em, <N>ch)]`);
+      total++;
+    } else if (ll.length) lines.push(`   longest line ${ll[0].max} characters ("${ll[0].label}")`);
   } else if (width > widest && Object.keys(atDesign).length) {
     const m = await measure(page, Object.keys(atDesign));
     const stretched = Object.entries(atDesign)

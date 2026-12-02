@@ -17,6 +17,7 @@ Package: <Basic | Standard | Premium | custom | portfolio>. Live URL: <https://.
 - Analytics: <umami | ga4 | no>   <!-- umami: cookieless, no banner; ga4: needs a cookie consent banner -->
 - CMS: <no | sanity>   <!-- sanity: not implemented in this kit version -->
 - Support: <no | 30 days>
+- Wide: grow   <!-- above the widest artboard: grow (default) = sizes and the content column keep growing up to 2560, step 2 of figma-import / html-import completes it to `grow · 2560 · +N%`; center = the design stays as is, centred (on request) — breakpoints.md → Above the widest artboard -->
 - Design source: <figma | claude-design>
 - Figma file: <exact file name as shown in Figma>   <!-- line A only; figma-import checks it against the file open in Figma -->
 - Figma link: <https://www.figma.com/design/...> — a copy in my drafts, read through the Figma MCP Bridge plugin   <!-- line A only -->
@@ -94,6 +95,7 @@ GSAP only if the client asked for it. Sanity CMS only when `CMS: sanity` (not im
 - Server Components by default. `"use client"` only for interactivity (Motion, forms, toggles) and keep those components small.
 - Mobile-first Tailwind. Check 360px first.
 - Fluid sizes (`clamp()`) use `cqi`, never `vw` — `vw` counts the ~15 px desktop scrollbar. `app/layout.tsx` wraps header, page and footer in `<div className="@container">`; every fixed element (messenger, cookie banner, toasts) stays outside it. `sizes` of images keeps `vw`.
+- Wider than the widest artboard: by the `Wide:` switch. `grow` → type utilities get `@variant wide { font-size: calc(V * var(--wpx)) }`, local values `wide:*-grow-<V at W>` (`wide:pt-grow-140`), the container grows, paragraphs keep their line length in `em` capped at ≈ 75 characters (`ch`). Never edit classes below `wide:` for it — every artboard stays exact.
 - No fixed heights on text, cards or sections: no `h-*`, no `max-h-*` + `overflow-hidden` on text. Height comes from content; sections use `min-h-*`; text width via `max-w-*`. Fixed sizes only for icons, avatars, dots.
 - Spacing between sections: `mt-section-*` utilities (from `design/page.json`), set on the section in the page that renders it (`app/page.tsx` or `app/<slug>/page.tsx`); sections accept `className`.
 - Several pages: section ids are unique across the whole site (`about-hero`, never a second `hero`). Header and footer are shared (`app/layout.tsx`) and built from the home design. Links to home sections are `/#<id>` (they work from every page), links between pages use `next/link` (`/<slug>`), the current page's nav link gets `aria-current="page"`. A one-page site keeps plain `#<id>` anchors.

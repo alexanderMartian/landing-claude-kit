@@ -37,7 +37,7 @@ Hosting is not asked: it is always Cloudflare (the client's own account, built f
 write `Hosting: cloudflare`.
 
 ### Feature switches
-Skills read these six switches in the `CLAUDE.md` header, not `Package:` (single exception:
+Skills read these switches in the `CLAUDE.md` header, not `Package:` (single exception:
 `Package: portfolio` tells `/seo-setup` and the agents to keep JSON-LD to `WebSite`):
 
 | Switch | Values | Read by |
@@ -48,6 +48,10 @@ Skills read these six switches in the `CLAUDE.md` header, not `Package:` (single
 | `Analytics:` | `umami \| ga4 \| no` | `/analytics`, `code-reviewer`, done checklist |
 | `CMS:` | `no \| sanity` | done checklist (sanity not implemented in this kit version) |
 | `Support:` | `no \| 30 days` | done checklist |
+| `Wide:` | `grow \| center` | `figma-import` / `html-import` (steps 2, 4, 5), `section-check` above the widest artboard |
+
+`Wide:` is not a package switch and is not asked: intake writes `Wide: grow` for every package (portfolio too) and
+names it in the summary line ("… · wide screens grow up to 2560"); `center` only when the user asks for it.
 
 Package defaults and extras live in `.claude/skills/landing/references/packages.md`.
 
@@ -58,7 +62,7 @@ How intake fills them:
   package includes analytics), show the result in one line ("Standard → SEO full, Animations standard,
   Newsletter brevo, Analytics umami, …") and ask a short follow-up only if something is still open
   (e.g. the answer was `custom`).
-- `packages.md` is missing, or the package is `custom` / not in it → add the six switches to the same
+- `packages.md` is missing, or the package is `custom` / not in it → add the six package switches (all but `Wide:`) to the same
   intake message as one question each.
 - `portfolio` → `SEO: full` (the skill keeps JSON-LD to `WebSite`), `Newsletter: no`, `CMS: no`,
   `Support: no`; ask only `Animations` and `Analytics`.

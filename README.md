@@ -196,6 +196,7 @@ agents never read it — they read six **feature switches**, which intake fills 
 | `Analytics:` | `umami` · `ga4` · `no` | umami (default): no cookies, no banner; ga4: only when the client asks, always with a cookie banner | `/analytics`, `code-reviewer`, done checklist |
 | `CMS:` | `no` · `sanity` | Sanity is not implemented in this kit version | done checklist |
 | `Support:` | `no` · `30 days` | a support window after launch | done checklist |
+| `Wide:` | `grow` (default, not asked) · `center` | above the widest artboard: grow up to 2560 or stay as designed, centred | `figma-import`, `html-import`, `section-check` |
 
 - `custom` (or a package not in the list) → intake asks every switch separately.
 - `portfolio` → the only time `Package:` matters: JSON-LD stays `WebSite` (not a local business).

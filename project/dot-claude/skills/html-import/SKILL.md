@@ -123,6 +123,9 @@ footer on an extra page (same ids, no spec there). Section ids are unique across
 - **Section spacing:** one `@utility mt-section-<name>` per distinct `gapBefore` > 0 in
   `design/page.json` (fluid, `_shared/references/breakpoints.md` → Spacing between sections); with
   extra widths its anchors come from each `design/<W>/page.json`.
+- **Wide screens** (`Wide:`): the same as `figma-import` step 2 → Wide screens, `W` = the widest measured width
+  (`--breakpoint-wide`, `--wpx`, the container segment W → T, a `wide` line in every type and spacing utility).
+  Above `W` the reference's own behaviour is not copied — the switch decides.
 - **Fonts:** the reference usually loads Google Fonts via `<link>` — map to `next/font/google`,
   only the weights actually used. A font that isn't on Google Fonts → stop and ask for files
   (`next/font/local`). More than 2 families → tell the user (same rule as figma-import).
@@ -157,8 +160,8 @@ it comes from patterns. An adaptive one: a column at a measured width says `refe
 the reference at that width, `responsive-patterns.md` rule 9) and the layout switches at the
 reference's `@media` boundaries; patterns fill only the widths between. Read
 `_shared/references/responsive-patterns.md`, split the section into blocks, pick one pattern per
-block, post the plan in Ukrainian (max 8 lines, same table format as figma-import step 4) + one
-line for the spacing above the section — **and stop**. Wait for the user's OK.
+block, post the plan in Ukrainian (max 8 lines, same table format as figma-import step 4, with the `> W`
+column naming each block's kind when `Wide: grow`) + one line for the spacing above the section — **and stop**. Wait for the user's OK.
 
 ## 5. Build — mobile-first, all widths in one pass
 Same rules as `figma-import` step 5 (read `figma-import/references/figma-mapping.md` → Sizes/
@@ -175,6 +178,7 @@ Tokens sections still apply where they are not Figma-specific, plus
   coordinates: flex/grid + gap + padding; `max-w-*`; tokens only (no raw hex). Images:
   `next/image` with real `sizes`; `preload` only on the hero (LCP) image. Menus, accordions,
   dialogs → shadcn components.
+- **Above `W` (`Wide: grow`):** `wide:` twins exactly as `figma-import` step 5 → Above `W`.
 - **Two traps of HTML references** (each cost a full iteration on Nudge AI):
   - **Box sizing.** A reference without a `box-sizing` reset sizes boxes as content-box (`width` +
     padding + border); Tailwind is border-box. Take outer sizes from the spec / `design-compare
