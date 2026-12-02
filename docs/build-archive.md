@@ -910,3 +910,13 @@ section-check: при `grow` над W ширини — info з очікуван�
 без рядка → «stretches» як раніше; `Wide: grow` без чисел → +35 % виведено з W. Tailwind 4.3: `wide:pt-grow-140`,
 `wide:fs-grow-11.5`, `@variant wide` у `@utility` компілюються; `pt-grow-abc` не генерується.
 Hofmann потребує рядка `- Wide: grow · 2560 · +35%` у CLAUDE.md (без нього section-check показує старе «stretches»).
+
+**Виправлення того ж дня (знайшов Claude Code у Hofmann після sync).** Сторінка — 500, «Parsing CSS source code
+failed»: Tailwind 4 сканує всі файли, яких не ігнорує git, зокрема `.claude/`, і приклад `min-[<W+1>px]:max-w-[48ch]`
+з нового breakpoints.md став медіа-запитом `(width >= <W+1>px)`, який не парситься. Ще один такий приклад,
+`leading-[round(<ratio>em,1px)]` у figma-mapping.md, жив давно — давав лише невалідну декларацію, яку браузер
+мовчки відкидав. Відтворено на копії стартера з файлами kit'а (oxide Scanner + Lightning CSS): PARSE FAIL.
+Два захисти: starter `app/globals.css` — `@source not "../.claude"; @source not "../scripts";` (сканування
+документації і скриптів вимкнено; файли сайту сканує як раніше); kit — приклади класів лише з реальними числами
+(`min-[1441px]`, `leading-[round(1.2em,1px)]`, `wide:max-w-[min(21.1111em,50ch)]`, формула hero — словами + приклад
+Hofmann), повідомлення section-check без дужок. Кожен захист окремо → PARSE OK. README → Known quirks.

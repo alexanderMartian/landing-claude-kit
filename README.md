@@ -371,6 +371,12 @@ Any phase, even after handover → `/redesign`. Never re-pull sections by hand.
 
 ### Known quirks
 
+- Page 500 with "Parsing CSS source code failed" after a kit update: Tailwind scans every file git doesn't ignore,
+  `.claude/` and `scripts/` included, and turns class examples from the kit's docs into CSS. The starter's
+  `app/globals.css` excludes them (`@source not "../.claude"; @source not "../scripts";`); an order made before
+  2026-12-02 → add those two lines after the `@import`s. Kit docs write class examples with real numbers, never
+  `<placeholders>` inside `[…]`.
+
 - Hydration warnings about unknown attributes on `<body>` (e.g. `cz-shortcut-listen`) come from browser extensions
   (ColorZilla…), not from the code.
 - Lighthouse on your computer doesn't measure INP (the reaction to clicks) — check it in PageSpeed Insights after

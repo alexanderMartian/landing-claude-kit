@@ -1329,7 +1329,7 @@ for (const width of widths) {
     const ll = await lineLengths(page);
     const long = ll.filter((b) => b.max > LINE_MAX);
     if (long.length) {
-      lines.push(`   - lines over ${LINE_MAX} characters: ${long.slice(0, 4).map((b) => `"${b.label}" ${b.max}`).join(", ")} — content block: wide:max-w-[min(<P/F>em, <N>ch)]`);
+      lines.push(`   - lines over ${LINE_MAX} characters: ${long.slice(0, 4).map((b) => `"${b.label}" ${b.max}`).join(", ")} — content block: wide max-w = min(width at W / font size at W in em, ≈75 characters in ch) — breakpoints.md`);
       total++;
     } else if (ll.length) lines.push(`   longest line ${ll[0].max} characters ("${ll[0].label}")`);
   } else if (width > widest && Object.keys(atDesign).length) {

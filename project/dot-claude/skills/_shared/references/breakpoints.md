@@ -121,21 +121,22 @@ Zoom: part of `--wpx` is rem and the clamp ends are rem, so browser zoom and the
 |---|---|---|
 | **full** | backgrounds, bands, marquees, full-bleed photos, carousels' track | the whole screen, as at `W` |
 | **feature** | the section's grid / split / card row, header row, footer grid | `max-w-content` (grows with the container); columns, cards and photos inside it grow with it |
-| **content** | paragraphs, lead texts, form fields | keep the line length of `W`: `wide:max-w-[min(<P/F>em, <N>ch)]` (P = box width at `W`, F = font size at `W`) — grows with the font, capped at ≈ 75 characters |
+| **content** | paragraphs, lead texts, form fields | keep the line length of `W`: `wide:max-w-[min(21.1111em,50ch)]` = min(box width at `W` ÷ font size at `W` in em — 380 ÷ 18; the cap N in ch) — grows with the font, capped at ≈ 75 characters |
 The cap `N`: 75 characters per line (Baymard 50–75, WCAG 1.4.8 ≤ 80). `ch` = the width of "0", not of an average
 letter, so `N` depends on the font: Geist 1ch = 0.66em, a letter ≈ 0.45em → `50ch`; Instrument Serif → `56ch`;
 another font — measure once (`node scripts/design-compare.mjs --measure "<text>"` at 2560, characters ÷ width).
-A text with no box in the design (hug) or wider than 75 characters already at `W` → `min-[<W+1>px]:max-w-[48ch]`
-(from `W` + 1, not `wide:` — at `W` its box is the design's). `section-check` lists lines over 80 characters.
+A text with no box in the design (hug) or wider than 75 characters already at `W` → a `48ch` cap from `W` + 1 px (W 1440: `min-[1441px]:max-w-[48ch]`;
+not `wide:` — at `W` its box is the design's). `section-check` lists lines over 80 characters.
 
 ### `grow`: the first screen
 A hero that grows with the width gets too tall for a 1920×1080 or 2560×1440 screen. Cap its media (or `min-h`) by
 the screen height, never below its `W` value:
 ```
-wide:aspect-auto wide:h-[round(min(<ratio height>, max(100svh_-_<A>_*_var(--wpx), <H>px)), 1px)]
+height = round(min(RATIO_HEIGHT, max(100svh − A × wpx, H px)), 1px)
+Hofmann: wide:aspect-auto wide:h-[round(min((var(--container-content)_-_round(calc(64_*_var(--wpx)),1px))_*_700_/_1232,max(100svh_-_220_*_var(--wpx),700px)),1px)]
 ```
-`<ratio height>` = its column width × h/w of the design, `A` = everything above and below it inside the first screen
-at `W` (header + paddings + rows, px), `H` = its height at `W`. `object-cover` crops a few %. A `justify-between`
+RATIO_HEIGHT = its column width × h/w of the design, `A` = everything above and below it inside the first screen
+at `W` (header + paddings + rows, px; Hofmann 220), `H` = its height at `W` (700). `object-cover` crops a few %. A `justify-between`
 column next to it keeps the design's distribution.
 
 ### `grow`: images and checks

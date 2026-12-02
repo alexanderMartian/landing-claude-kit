@@ -39,7 +39,7 @@ A height that differs from Figma is a symptom: compare font size, line height, l
 |---|---|
 | `fontFamily`, `fontWeight` | font token; weight `font-*` (100 thin … 900 black) |
 | `fontSize` | type token (fluid for ≥ 32 px, .claude/skills/_shared/references/breakpoints.md) |
-| `lineHeight {unit: PIXELS, value}` | ratio = value / fontSize → rounded to whole px like Figma draws it: token `--text-*--line-height: round(<ratio>em, 1px)`, one-off `leading-[round(<ratio>em,1px)]` (never a bare `leading-[1.1]` — breakpoints.md → Whole pixels) |
+| `lineHeight {unit: PIXELS, value}` | ratio = value / fontSize → rounded to whole px like Figma draws it: token `--text-*--line-height: round(<ratio>em, 1px)`, one-off `leading-[round(1.2em,1px)]` with your ratio (never a bare `leading-[1.1]` — breakpoints.md → Whole pixels) |
 | `lineHeight {unit: PERCENT, value}` | ratio = value / 100, rounded the same way |
 | `lineHeight {unit: AUTO}` | `normal` — the font's own value (≈ 1.2, depends on the font). Never leave it to Tailwind: preflight sets 1.5 on the page and `text-*` sizes carry their own. Token: `--text-*--line-height: normal`; one-off: `leading-[normal]` (not `leading-normal` — that is 1.5). Nudge AI: +2–4 px on every one-line block, +33 px per page |
 | `letterSpacing {unit: PERCENT, value}` | `tracking-[value/100 em]` e.g. −2 % → `tracking-[-0.02em]` |
