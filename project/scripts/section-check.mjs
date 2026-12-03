@@ -1237,7 +1237,7 @@ async function formCheck(page) {
       }
     return res;
   }, id);
-  if (wraps.length) out.push(`error text wraps to 2+ lines: ${wraps.slice(0, 3).join(", ")} — shorten it in content/site.ts or lib/schemas.ts (forms.md)`);
+  if (wraps.length) out.push(`error text wraps to 2+ lines: ${wraps.slice(0, 3).join(", ")} — shorten it in content/site.ts (forms.md)`);
   const shown = await page.evaluate((sid) => {
     const section = document.getElementById(sid);
     const ids = new Set();

@@ -46,7 +46,9 @@ text, and its **budget**:
 - Testimonials (concept mode): varied voices and lengths within budget, concrete details (a drink, a moment),
   first name + last initial, no photos of real people (keep the placeholder avatar or use initials).
 - Microcopy for every form: label, placeholder, helper/consent line ("No spam. Unsubscribe anytime."), success,
-  validation error, server error, loading state ("Subscribing…").
+  validation error, server error, loading state ("Subscribing…"). Errors (`<form>.errors`) and the status texts
+  (`success`, `failed`) sit in one-line slots — each fits one line at 360 px, says what to do, no "Please" / "Sorry"
+  (`.claude/skills/_shared/references/forms.md`).
 - Accessibility: link and button texts say what happens; `alt` describes the image in context (decorative → `""`);
   repeated buttons ("Add to cart" × 16) need distinct accessible names ("Add Lungo to cart") → list as a component
   change.

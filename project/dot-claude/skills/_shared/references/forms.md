@@ -22,11 +22,15 @@ and **every artboard stays exact**.
    - A field in a row with its button (newsletter: input + button) → the slot goes under the row, overlay or
      reserve by the gap under the row.
 3. **One line.** Error texts are short — what to do, no "Please"/"Sorry": "Enter your name", "Enter a valid email",
-   "Message is too short". They live in `lib/schemas.ts` (Zod messages) or `content/site.ts`. Each fits one line at
-   360 px in its slot; `section-check` reports a wrapped error.
+   "Message is too short". They live in `content/site.ts` with the rest of the copy (`contactForm.errors`,
+   `newsletter.errors`) — `lib/schemas.ts` only reads them (`min(2, site.contactForm.errors.name)`), so `/client-copy`
+   and a translation see them. Every rule that can fail on a visible field gets its own text (`max` too: Zod's
+   default "Too big: expected string…" wraps and reads badly). Each fits one line at 360 px in its slot;
+   `section-check` reports a wrapped error.
 4. **Submit status** ("Sent", "Couldn't send — try again") gets the same treatment: one `role="status"` element
    always present (one line reserved or overlaid next to the button), its text changes. Never a second element
-   that appears. Success that replaces the whole form (`thank-you` page, or a message in place of the form with
+   that appears. Its texts (`success`, `failed`) come from `content/site.ts` — never the server's `error` string,
+   which can be long and is written for logs. Success that replaces the whole form (`thank-you` page, or a message in place of the form with
    the form's height kept as `min-h`) moves nothing either.
 5. **When to validate.** React Hook Form defaults: first check on submit (`mode: "onSubmit"`), then the error of a
    field clears as soon as it is fixed (`reValidateMode: "onChange"`). Never `mode: "onChange"` / `"onTouched"`
