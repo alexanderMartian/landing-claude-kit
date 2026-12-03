@@ -33,7 +33,9 @@
 // At every width it runs layout rules (overflow, small text, tap targets, overlaps, clipped text, upscaled images,
 // invisible blocks, uneven wrap of equal items); above the widest artboard, by `- Wide:` in CLAUDE.md: center (or no
 // line) → content that stretched is an issue; grow → widths that grew are info, a spec text whose font size did not
-// grow with --wpx is an issue (skip one with data-wide="fixed"), lines over 80 characters are an issue. A text height mismatch that
+// grow with --wpx is an issue (skip one with data-wide="fixed"), lines over 80 characters are an issue. A section with
+// a form: every form is submitted empty (requests to /api/ blocked) — anything that moved, or an error text on 2+
+// lines, is an issue (forms.md). A text height mismatch that
 // matches the Figma "Vertical trim" signature or a 1.5 line height where the design has `normal` gets a hint.
 // Page mode: at every artboard width every built section must start at that artboard's y (±2 px); at other widths
 // (rules from the nearest artboard's map) sections that have a gap in the design must not touch, and no section may
@@ -1179,6 +1181,65 @@ async function lineLengths(page) {
     return out.sort((a, c) => c.max - a.max);
   }, id);
 }
+// Forms in the section (forms.md): submit each one empty and compare positions before / after — an error that
+// appears must not move anything (0 px). Requests to /api/ are blocked during the check, so a form that happens to
+// be valid when empty sends nothing. Error texts (the targets of aria-describedby) must stay on one line.
+async function formCheck(page) {
+  const hasForm = await page.evaluate((sid) => !!document.getElementById(sid)?.querySelector("form"), id);
+  if (!hasForm) return [];
+  await page.route("**/api/**", (r) => r.abort());
+  const snap = () =>
+    page.evaluate((sid) => {
+      const section = document.getElementById(sid);
+      const slots = new Set();
+      for (const c of section.querySelectorAll("[aria-describedby]"))
+        for (const ref of c.getAttribute("aria-describedby").split(/\s+/)) slots.add(ref);
+      const out = {};
+      let i = 0;
+      for (const el of section.querySelectorAll("input, textarea, select, button, label, a, h1, h2, h3, h4, h5, h6, p, [data-spec]")) {
+        if (slots.has(el.id) || el.closest('[aria-hidden="true"]') || el.getAttribute("role") === "status" || el.getAttribute("role") === "alert" || !window.__visible(el)) continue;
+        const r = el.getBoundingClientRect();
+        const key = el.dataset.spec || el.id || `${el.tagName.toLowerCase()}#${i}`;
+        i++;
+        out[key] = { x: r.left, y: r.top + window.scrollY, h: r.height };
+      }
+      const s = section.getBoundingClientRect();
+      out["(section height)"] = { x: 0, y: 0, h: s.height };
+      return out;
+    }, id);
+  const before = await snap();
+  const forms = await page.evaluate((sid) => {
+    const fs = [...document.getElementById(sid).querySelectorAll("form")];
+    for (const f of fs) f.requestSubmit();
+    return fs.length;
+  }, id);
+  await page.waitForTimeout(400);
+  const after = await snap();
+  const out = [];
+  const moved = Object.entries(before)
+    .filter(([k, b]) => after[k] && (Math.abs(after[k].y - b.y) > 0.5 || Math.abs(after[k].x - b.x) > 0.5 || Math.abs(after[k].h - b.h) > 0.5))
+    .map(([k, b]) => `${k} ${k === "(section height)" ? `${Math.round(b.h)}→${Math.round(after[k].h)}` : `${after[k].y - b.y > 0 ? "+" : ""}${Math.round((after[k].y - b.y) * 10) / 10}px`}`);
+  if (moved.length)
+    out.push(`form errors move the layout (${forms} form(s) submitted empty): ${moved.slice(0, 4).join(", ")}${moved.length > 4 ? ` … +${moved.length - 4}` : ""} — always-rendered error slot (forms.md)`);
+  const wraps = await page.evaluate((sid) => {
+    const res = [];
+    const section = document.getElementById(sid);
+    for (const c of section.querySelectorAll("[aria-describedby]"))
+      for (const ref of c.getAttribute("aria-describedby").split(/\s+/)) {
+        const el = document.getElementById(ref);
+        if (!el || !el.textContent.trim()) continue;
+        const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.2;
+        const rects = [...el.getClientRects()];
+        const r = el.getBoundingClientRect();
+        if (r.height > lh * 1.5 || rects.length > 1) res.push(`"${el.textContent.trim().slice(0, 32)}"`);
+      }
+    return res;
+  }, id);
+  if (wraps.length) out.push(`error text wraps to 2+ lines: ${wraps.slice(0, 3).join(", ")} — shorten it in content/site.ts or lib/schemas.ts (forms.md)`);
+  await page.unroute("**/api/**");
+  return out;
+}
+
 const ruleHits = {}; // rule issue text -> widths where it occurred
 const abLabel = (a) =>
   `${a.viewport} (${a.dir}/${a.frameX || a.frameY || a.designWidth !== a.viewport ? `, frame ${a.designWidth}px at x${a.frameX} y${a.frameY}` : ""}${a.spec ? "" : ", no spec"})`;
@@ -1346,6 +1407,7 @@ for (const width of widths) {
     const noHover = await hoverCheck(page);
     if (noHover.length) issues.push(`no hover state: ${noHover.slice(0, 4).join(" | ")}${noHover.length > 4 ? ` … +${noHover.length - 4}` : ""}`);
   }
+  issues.push(...(await formCheck(page))); // last: it changes the page (errors shown)
   for (const i of issues) (ruleHits[i] ??= []).push(width);
 
   const head = lines.length && !lines[0].startsWith("   ") ? lines.shift() : "";

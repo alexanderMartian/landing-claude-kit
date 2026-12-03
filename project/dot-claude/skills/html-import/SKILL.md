@@ -179,6 +179,8 @@ Tokens sections still apply where they are not Figma-specific, plus
   `next/image` with real `sizes`; `preload` only on the hero (LCP) image. Menus, accordions,
   dialogs → shadcn components.
 - **Above `W` (`Wide: grow`):** `wide:` twins exactly as `figma-import` step 5 → Above `W`.
+- **Forms:** `.claude/skills/_shared/references/forms.md` — error slots always rendered, one-line error texts, one
+  status element; a reference that shows errors by inserting elements is not copied for that part.
 - **Two traps of HTML references** (each cost a full iteration on Nudge AI):
   - **Box sizing.** A reference without a `box-sizing` reset sizes boxes as content-box (`width` +
     padding + border); Tailwind is border-box. Take outer sizes from the spec / `design-compare
