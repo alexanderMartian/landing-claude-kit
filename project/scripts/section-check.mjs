@@ -1152,6 +1152,8 @@ async function lineLengths(page) {
       let b = n.parentElement;
       if (!b || b.closest('[aria-hidden="true"]') || !window.__visible(b)) continue;
       while (b !== section && getComputedStyle(b).display.startsWith("inline")) b = b.parentElement;
+      // a line that never wraps (marquee, one-line label) is not a paragraph: its length is the design's choice
+      if (/^(nowrap|pre)$/.test(getComputedStyle(b).whiteSpace) || /^(nowrap|pre)$/.test(getComputedStyle(n.parentElement).whiteSpace)) continue;
       if (!blocks.has(b)) blocks.set(b, []);
       blocks.get(b).push(n);
     }

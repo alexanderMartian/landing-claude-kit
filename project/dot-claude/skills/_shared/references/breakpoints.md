@@ -108,8 +108,12 @@ Zoom: part of `--wpx` is rem and the clamp ends are rem, so browser zoom and the
 - **Local values in sections** (padding, gaps, offsets, icon sizes, radii): the starter's `*-grow-<V>` utilities, always
   with `wide:`, `V` = the px value at `W`: `wide:pt-grow-140` = 140 @1440 → 161 @1920 → 189 @2560 (whole px).
   Available: `pt pb pl pr px py mt gap gap-x gap-y top right bottom left w h size min-h max-w rounded` + `fs-grow-*`
-  (font size only). Fluid spacing tokens (`mt-section-*`, `py-section`, gutters) get `@variant wide { … calc(V *
-  var(--wpx)) … }` inside the utility, like type. Values ≤ 2 px (hairlines, 1 px strokes) stay fixed.
+  (font size only). Fluid spacing tokens (`mt-section-*`, `py-section`) get `@variant wide { … calc(V *
+  var(--wpx)) … }` inside the utility, like type; the gutters don't (Hofmann: 72 px — the container is centred, the
+  side space grows anyway). Values ≤ 2 px (hairlines, 1 px strokes) stay fixed.
+- **Above `W` only `wide:`.** A `2xl:` / `3xl:` class on the same property beats `wide:` wherever its breakpoint
+  is above `W` (W 1440: `3xl:pt-35` overrides `wide:pt-grow-35` from 1920 — Tailwind sorts `3xl` after `wide`). With
+  `Wide: grow` the range above `W` is written with `wide:` classes only.
 - **The content column** (`--container-content`) grows faster than the unit — from `C` at `W` to `C_T` at `T`, one
   more fluid segment (formula above, anchors (W, C) and (T, C_T)), whole px:
   `--container-content: round(clamp(81rem, 8.357rem + 80.714cqi, 137.5rem), 1px)` (1296 @1440 → 2200 @2560).
@@ -143,6 +147,7 @@ column next to it keeps the design's distribution.
 - `sizes` follow the grown slots (`sizes` can't read `--wpx`): a share of the screen (`50vw`) stays right; a fixed
   px slot at `W` (`(min-width: 1440px) 440px`) → write its size at `T` (`594px`) or its vw share. Small fixed images
   (avatars, logos) grow too: export 3× when the 2× file is narrower than its size at `T` × 2 (Hofmann avatar 52 → 70).
+  `deviceSizes` in `next.config.ts` stay as they are (no 3840: growth stops at `T`).
 - `section-check` above `W` (`Wide: grow`): widths that grew are info (expected), a text whose font size did not
   grow is an issue (a type utility without its `wide` line; a text that must stay fixed gets `data-wide="fixed"`),
   lines over 80 characters are an issue.
@@ -279,7 +284,7 @@ Figma section frames often sit at a distance from each other; that distance is n
 - Keep the Figma ratio: `aspect-[w/h]` with `next/image fill` + `sizes`.
 - A fluid width × ratio can give a fractional height (330 × 5/4 = 412.5 at 768; Figma shows 413) and pushes
   everything below onto y .5. Then put the width into a variable and round the height:
-  `[--panel-w:round(clamp(…),1px)] w-(--panel-w)` on the box, `h-[round(calc(var(--panel-w)*1.25),1px)]` on the
+  `[--panel-w:round(clamp(20.625rem,11.4rem+19.2cqi,27.5rem),1px)] w-(--panel-w)` (your own clamp) on the box, `h-[round(calc(var(--panel-w)*1.25),1px)]` on the
   media instead of `aspect-[4/5]` (`object-cover` → the crop differs by < 1 px).
 - `sizes` = the image's **real width at every breakpoint** — the browser picks the file from it before layout, so a
   too-big `sizes` downloads a too-big file. Derive it from the layout, not by eye:

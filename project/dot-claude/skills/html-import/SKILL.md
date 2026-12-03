@@ -208,7 +208,8 @@ Tokens sections still apply where they are not Figma-specific, plus
 
 ## 7. Verify all widths and the page (max 2 rounds)
 1. `node scripts/section-check.mjs <id>` — 360, 412, 768, 1024, 1280, 1440, 1920, 2560 + every
-   measured width; fix every "Layout rules" item and "content stretches beyond design".
+   measured width; fix every "Layout rules" item and "content stretches beyond design" (`Wide: center`) / "text
+   did not grow" and "lines over 80 characters" (`Wide: grow`).
 2. Always look at `.qa/sections/<id>-360.png`; other widths only if flagged. No measured width may
    regress.
 3. **The switch width** — same rule as figma-import step 7.4: a section that changes structure gets

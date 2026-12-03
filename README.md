@@ -186,7 +186,7 @@ section table, `Deploy:`) and `## Decisions`. A new session in an order needs no
 ## Packages and feature switches
 
 `Package:` in the header is only the name of the deal: `Basic | Standard | Premium | custom | portfolio`. Skills and
-agents never read it — they read six **feature switches**, which intake fills from the package defaults:
+agents never read it — they read seven **feature switches**; intake fills six from the package defaults and writes `Wide: grow` for every package:
 
 | Switch | Values | What it changes | Read by |
 |---|---|---|---|

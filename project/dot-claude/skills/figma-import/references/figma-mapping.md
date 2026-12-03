@@ -44,7 +44,7 @@ A height that differs from Figma is a symptom: compare font size, line height, l
 | `lineHeight {unit: AUTO}` | `normal` — the font's own value (≈ 1.2, depends on the font). Never leave it to Tailwind: preflight sets 1.5 on the page and `text-*` sizes carry their own. Token: `--text-*--line-height: normal`; one-off: `leading-[normal]` (not `leading-normal` — that is 1.5). Nudge AI: +2–4 px on every one-line block, +33 px per page |
 | `letterSpacing {unit: PERCENT, value}` | `tracking-[value/100 em]` e.g. −2 % → `tracking-[-0.02em]` |
 | `letterSpacing {unit: PIXELS, value}` | em = value / fontSize |
-| letter spacing + `textAlignHorizontal: CENTER` | CSS adds the tracking after the last letter too, Figma doesn't → centred glyphs sit half a tracking left. Add `pl-[<tracking em>]` (left-aligned text that must end flush: `-mr-[<tracking em>]`). section-check then reports the text box "off by x +tracking" — expected, write it into Decisions |
+| letter spacing + `textAlignHorizontal: CENTER` | CSS adds the tracking after the last letter too, Figma doesn't → centred glyphs sit half a tracking left. Add a left padding of one tracking in em — tracking 0.12em → `pl-[0.12em]` (left-aligned text that must end flush: `-mr-[0.12em]`). section-check then reports the text box "off by x +tracking" — expected, write it into Decisions |
 | digits | proportional, as Figma draws them. No `tabular-nums` unless the Figma text has it (OpenType "tnum") — it changes widths ("01 / 04" moved 2 px) |
 | a glyph the web font lacks (→ ↑ ✦ — `next/font` `latin` subset) | the browser substitutes another font → wrong size and position. Export the TEXT node as SVG through Bridge (outlined glyph), render it in an inline SVG whose `viewBox` = the text box (keep the glyph's offset inside it), `aria-hidden`; one shared component per glyph |
 | `textAlignHorizontal` | `text-left / text-center / text-right` (avoid justify) |
@@ -79,7 +79,7 @@ Figma can trim a text box from the cap height of the first line to the baseline 
 | `effects: DROP_SHADOW {offset, radius, spread, color, opacity}` | `box-shadow: x y radius spread rgba()` → token `--shadow-*` |
 | `effects: INNER_SHADOW` | same with `inset` |
 | `effects: LAYER_BLUR {radius}` / `BACKGROUND_BLUR` | `blur-[r/2 px]` / `backdrop-blur-[r/2 px]` (CSS blur ≈ half of Figma radius) |
-| `strokes` + `strokeWeight`, `strokeAlign: INSIDE` | the stroke adds no size in Figma. Box with a set size (button, card with `min-h`, input) → `border border-*`. Box whose height comes from its content (a row, a section strip) → `shadow-[inset_0_-1px_0_var(--color-…)]` (one side) or `ring-1 ring-inset` — a `border` adds 1 px there (Hofmann hero row: +1 at every width) |
+| `strokes` + `strokeWeight`, `strokeAlign: INSIDE` | the stroke adds no size in Figma. Box with a set size (button, card with `min-h`, input) → `border border-*`. Box whose height comes from its content (a row, a section strip) → an inset shadow on one side with the stroke's colour token, e.g. `shadow-[inset_0_-1px_0_var(--color-line)]` or `ring-1 ring-inset` — a `border` adds 1 px there (Hofmann hero row: +1 at every width) |
 | stroke 1.5 px (or any non-integer weight) on a line or icon | CSS draws it as 1 or 2 px depending on the position → SVG with `stroke-width="1.5"` and the Figma size |
 | `strokeAlign: OUTSIDE` | `ring-*` or `outline` |
 | `cornerRadius` / `cornerRadii` | radius token / `rounded-tl-* …` |
