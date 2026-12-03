@@ -1188,7 +1188,7 @@ async function lineLengths(page) {
 // be valid when empty sends nothing. Error texts (the targets of aria-describedby) must stay on one line.
 async function formCheck(page) {
   const hasForm = await page.evaluate((sid) => !!document.getElementById(sid)?.querySelector("form"), id);
-  if (!hasForm) return [];
+  if (!hasForm) return { issues: [], info: "" };
   await page.route("**/api/**", (r) => r.abort());
   const snap = () =>
     page.evaluate((sid) => {
@@ -1238,8 +1238,16 @@ async function formCheck(page) {
     return res;
   }, id);
   if (wraps.length) out.push(`error text wraps to 2+ lines: ${wraps.slice(0, 3).join(", ")} — shorten it in content/site.ts or lib/schemas.ts (forms.md)`);
+  const shown = await page.evaluate((sid) => {
+    const section = document.getElementById(sid);
+    const ids = new Set();
+    for (const c of section.querySelectorAll("[aria-describedby]")) for (const ref of c.getAttribute("aria-describedby").split(/\s+/)) ids.add(ref);
+    return [...ids].filter((i) => document.getElementById(i)?.textContent.trim()).length;
+  }, id);
   await page.unroute("**/api/**");
-  return out;
+  // Always say that the forms were checked — a clean run is otherwise silent.
+  const info = `forms: ${forms} submitted empty, ${shown} error(s) shown — ${moved.length ? "layout moved" : "nothing moved"}${wraps.length ? "" : ", all on one line"}`;
+  return { issues: out, info };
 }
 
 const ruleHits = {}; // rule issue text -> widths where it occurred
@@ -1409,7 +1417,9 @@ for (const width of widths) {
     const noHover = await hoverCheck(page);
     if (noHover.length) issues.push(`no hover state: ${noHover.slice(0, 4).join(" | ")}${noHover.length > 4 ? ` … +${noHover.length - 4}` : ""}`);
   }
-  issues.push(...(await formCheck(page))); // last: it changes the page (errors shown)
+  const fc = await formCheck(page); // last: it changes the page (errors shown)
+  issues.push(...fc.issues);
+  if (fc.info) lines.push(`   ${fc.info}`);
   for (const i of issues) (ruleHits[i] ??= []).push(width);
 
   const head = lines.length && !lines[0].startsWith("   ") ? lines.shift() : "";
