@@ -2,6 +2,19 @@
 
 Skills, agents and scripts for building client landing pages on Next.js with Claude Code.
 
+> **New here? The short version**
+>
+> - **Problem:** building a landing page with AI is fast, but the result drifts from the design and is hard to trust.
+> - **Solution:** a fixed process for Claude Code — 9 skills lead a page from the client's brief to deploy, one section
+>   at a time; scripts compare every section with the design by numbers; 3 agents check the result without editing files.
+> - **Human in control:** the kit stops for my approval of the responsive plan, the texts and every commit.
+> - **Where to look:** [skills](project/dot-claude/skills) · [agents](project/dot-claude/agents) ·
+>   [check scripts](project/scripts) · [permission rules](project/dot-claude/settings.json) ·
+>   [starter template](https://github.com/alexanderMartian/landing-starter)
+> - **How it was made:** I design the process and review every change; the files are written together with Claude.
+>
+> The rest of this file is my working guide to the kit.
+
 You open a client project in Claude Code and type `/landing`. Claude asks the order questions, then leads the
 project through five phases — intake, scaffold, build, qa, done — one step at a time, and always ends with the
 next command. Sections are built one by one from the design (a Figma file or an HTML page from Claude Design) and
